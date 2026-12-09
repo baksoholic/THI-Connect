@@ -1,0 +1,175 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique // SUPERADMIN, YAYASAN, KEPALA_UNIT, KEPALA_BIDANG
+  description String?
+  users       User[]
+
+  @@map("roles")
+}
+
+model Unit {
+  id         String     @id @default(uuid())
+  externalId String?    @unique @map("external_id") // ID / ObjectId dari HRMS (MongoDB)
+  code       String     @unique // e.g., "TK", "SD", "SMP", "SMA", "KEUANGAN", "TATA_USAHA"
+  name       String
+  category   String     @default("UNIT") // "UNIT" atau "BIDANG"
+  source     String     @default("LOCAL") // "LOCAL" atau "HRMS"
+  syncedAt   DateTime?  @map("synced_at")
+  users      User[]
+  documents  Document[]
+
+  @@map("units")
+}
+
+model User {
+  id                 String              @id @default(uuid())
+  externalId         String?             @unique @map("external_id") // ID / ObjectId dari HRMS (MongoDB)
+  nip                String?             @unique // Nomor Induk Pegawai dari HRMS
+  position           String?             // Jabatan dari HRMS
+  roleId             String              @map("role_id")
+  unitId             String?             @map("unit_id")
+  name               String
+  email              String              @unique
+  passwordHash       String?             @map("password_hash")
+  googleId           String?             @unique @map("google_id")
+  isEmailVerified    Boolean             @default(false) @map("is_email_verified")
+  isActive           Boolean             @default(true) @map("is_active")
+  source             String              @default("LOCAL") // "LOCAL" atau "HRMS"
+  syncedAt           DateTime?           @map("synced_at")
+  avatarUrl          String?             @map("avatar_url")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  role               Role                @relation(fields: [roleId], references: [id])
+  unit               Unit?               @relation(fields: [unitId], references: [id])
+  uploadedDocuments  Document[]          @relation("UploaderRelation")
+  approvedDocuments  Document[]          @relation("ApproverRelation")
+  grantedAccesses    DocumentAccess[]    @relation("GrantedByRelation")
+  assignedAccesses   DocumentAccess[]    @relation("TargetUserRelation")
+  notifications      Notification[]
+  emailVerifications EmailVerification[]
+
+  @@map("users")
+}
+
+model EmailVerification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_verifications")
+}
+
+model Document {
+  id                 String           @id @default(uuid())
+  documentNumber     String           @unique @map("document_number")
+  title              String
+  category           String           // SURAT_MASUK, SURAT_KELUAR, LAPORAN_BULANAN, LAPORAN_KEUANGAN, LAPORAN_KEGIATAN, LAINNYA
+  originalFilename   String           @map("original_filename")
+  storedFilename     String           @map("stored_filename")
+  gdriveFileId       String           @map("gdrive_file_id")
+  gdriveWebViewLink  String           @map("gdrive_web_view_link")
+  gdriveDownloadLink String           @map("gdrive_download_link")
+  mimeType           String           @map("mime_type")
+  fileSizeBytes      Int              @map("file_size_bytes")
+  uploaderId         String           @map("uploader_id")
+  unitId             String           @map("unit_id")
+  status             String           @default("SUBMITTED") // DRAFT, SUBMITTED, APPROVED, REJECTED
+  approvedById       String?          @map("approved_by_id")
+  approvedAt         DateTime?        @map("approved_at")
+  approvalNotes      String?          @map("approval_notes")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  uploader           User             @relation("UploaderRelation", fields: [uploaderId], references: [id])
+  approver           User?            @relation("ApproverRelation", fields: [approvedById], references: [id])
+  unit               Unit             @relation(fields: [unitId], references: [id])
+  accesses           DocumentAccess[]
+
+  @@map("documents")
+}
+
+model DocumentAccess {
+  id          String    @id @default(uuid())
+  documentId  String    @map("document_id")
+  userId      String    @map("user_id")
+  grantedById String    @map("granted_by_id")
+  isReceived  Boolean   @default(false) @map("is_received")
+  receivedAt  DateTime? @map("received_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  document    Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user        User      @relation("TargetUserRelation", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy   User      @relation("GrantedByRelation", fields: [grantedById], references: [id])
+
+  @@unique([documentId, userId])
+  @@map("document_access")
+}
+
+model Notification {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  title       String
+  message     String
+  type        String    // DOCUMENT_ASSIGNED, DOCUMENT_APPROVED, DOCUMENT_RECEIVED
+  referenceId String?   @map("reference_id")
+  isRead      Boolean   @default(false) @map("is_read")
+  readAt      DateTime? @map("read_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?  @map("user_id")
+  action     String   // UPLOAD, APPROVE, ASSIGN_ACCESS, MARK_RECEIVED, LOGIN
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    String?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  group     String   @default("GENERAL") // "OAUTH", "GDRIVE", "GENERAL", "SMTP", "HRMS"
+  isSecret  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@map("system_settings")
+}
+
+model HrmsSyncLog {
+  id           String   @id @default(uuid())
+  direction    String   // "WEBHOOK_INBOUND", "REST_PULL", "API_QUERY"
+  eventType    String   @map("event_type") // e.g., "user.sync", "unit.sync", "batch.sync"
+  status       String   // "SUCCESS", "PARTIAL", "FAILED"
+  recordsTotal Int      @default(0) @map("records_total")
+  recordsSaved Int      @default(0) @map("records_saved")
+  message      String?
+  payload      String?  // JSON summary
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("hrms_sync_logs")
+}

@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # ========================================================
+  # Web Application Service (Next.js + Prisma)
+  # ========================================================
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ypi_thi_document_app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3000}
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:-thi-super-secret-key-change-in-production}
+      # Database URL (Bisa SQLite internal atau PostgreSQL di bawah)
+      - DATABASE_URL=${DATABASE_URL:-file:/app/prisma/data/production.db}
+      # Google OAuth
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      # Google Drive Yayasan
+      - GDRIVE_CLIENT_EMAIL=${GDRIVE_CLIENT_EMAIL:-}
+      - GDRIVE_PRIVATE_KEY=${GDRIVE_PRIVATE_KEY:-}
+      - GDRIVE_FOLDER_ID=${GDRIVE_FOLDER_ID:-}
+      # SMTP Email
+      - SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_FROM=${SMTP_FROM:-"YPI Tunas Harapan Ilahi" <noreply@tunasharapanilahi.sch.id>}
+    volumes:
+      # Persistent storage untuk berkas fallback dan database lokal
+      - app_uploads:/app/public/uploads
+      - app_data:/app/prisma/data
+    networks:
+      - thi_network
+
+  # ========================================================
+  # Opsional: PostgreSQL Database (Jika ingin menggunakan PostgreSQL)
+  # ========================================================
+  # db:
+  #   image: postgres:16-alpine
+  #   container_name: ypi_thi_postgres
+  #   restart: always
+  #   environment:
+  #     POSTGRES_USER: thi_admin
+  #     POSTGRES_PASSWORD: thi_secure_password_2026
+  #     POSTGRES_DB: thi_document_management
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   networks:
+  #     - thi_network
+
+volumes:
+  app_uploads:
+    driver: local
+  app_data:
+    driver: local
+  # postgres_data:
+  #   driver: local
+
+networks:
+  thi_network:
+    driver: bridge

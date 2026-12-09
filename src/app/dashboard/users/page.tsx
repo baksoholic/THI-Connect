@@ -1,0 +1,386 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { useSession } from "next-auth/react";
+import { Users, UserPlus, Trash2, Shield, CheckCircle, XCircle, AlertCircle } from "lucide-react";
+import { SessionUser } from "@/types";
+
+interface UserRecord {
+  id: string;
+  nip?: string | null;
+  position?: string | null;
+  name: string;
+  email: string;
+  isEmailVerified: boolean;
+  isActive: boolean;
+  source: string;
+  role: { id: string; name: string };
+  unit?: { id: string; code: string; name: string } | null;
+  createdAt: string;
+}
+
+interface RoleOption {
+  id: string;
+  name: string;
+  description: string;
+}
+
+interface UnitOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export default function UserManagementPage() {
+  const { data: session } = useSession();
+  const user = session?.user as SessionUser | undefined;
+
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [roles, setRoles] = useState<RoleOption[]>([]);
+  const [units, setUnits] = useState<UnitOption[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Form states
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [roleId, setRoleId] = useState("");
+  const [unitId, setUnitId] = useState("");
+  const [formLoading, setFormLoading] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  const fetchUsers = async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/users");
+      if (res.ok) {
+        const data = await res.json();
+        setUsers(data.users || []);
+        setRoles(data.roles || []);
+        setUnits(data.units || []);
+        if (data.roles?.length && !roleId) {
+          setRoleId(data.roles[0].id);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  if (!user) return null;
+
+  if (user.role !== "SUPERADMIN") {
+    return (
+      <div className="p-8 bg-rose-50 border border-rose-200 rounded-3xl text-center space-y-2">
+        <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
+        <h2 className="text-base font-bold text-rose-900">Akses Ditolak</h2>
+        <p className="text-xs text-rose-700">
+          Hanya Superadmin yang memiliki izin untuk mengelola data pengguna.
+        </p>
+      </div>
+    );
+  }
+
+  const handleAddUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormLoading(true);
+    setFormError("");
+
+    try {
+      const res = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          roleId,
+          unitId: unitId || null,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Gagal menambah pengguna.");
+
+      setName("");
+      setEmail("");
+      setPassword("");
+      setShowAddForm(false);
+      fetchUsers();
+    } catch (err: any) {
+      setFormError(err.message || "Terjadi kesalahan.");
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  const handleDeleteUser = async (userId: string, userName: string) => {
+    if (!confirm(`Hapus pengguna "${userName}" secara permanen?`)) return;
+
+    try {
+      const res = await fetch(`/api/users?id=${userId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) alert(data.message || "Gagal menghapus pengguna.");
+      fetchUsers();
+    } catch (e) {
+      console.error(e);
+      alert("Terjadi kesalahan.");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
+            <Users className="w-6 h-6 text-emerald-700" />
+            Manajemen Pengguna & Hak Akses
+          </h1>
+          <p className="text-xs text-gray-500 mt-1">
+            Kelola data akun, peran (*Role-Based Access Control*), dan penetapan unit sekolah/bidang.
+          </p>
+        </div>
+
+        <button
+          onClick={() => setShowAddForm(!showAddForm)}
+          className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-emerald-700/20 transition-all flex items-center gap-2 shrink-0 self-start sm:self-auto"
+        >
+          <UserPlus className="w-4 h-4" />
+          {showAddForm ? "Tutup Form" : "Tambah Pengguna Baru"}
+        </button>
+      </div>
+
+      {/* Form Tambah User */}
+      {showAddForm && (
+        <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-md animate-in fade-in space-y-4">
+          <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+            <UserPlus className="w-4 h-4 text-emerald-600" />
+            Form Pendaftaran Pengguna Baru oleh Superadmin
+          </h2>
+
+          {formError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleAddUser} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Nama Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Dra. Nurhayati"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Alamat Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="nama@tunasharapanilahi.sch.id"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Kata Sandi Sementara
+                </label>
+                <input
+                  type="password"
+                  required
+                  placeholder="Minimal 6 karakter"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Tingkatan Peran (Role)
+                </label>
+                <select
+                  value={roleId}
+                  onChange={(e) => setRoleId(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
+                >
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} - {r.description}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Unit Sekolah / Divisi Yayasan
+                </label>
+                <select
+                  value={unitId}
+                  onChange={(e) => setUnitId(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
+                >
+                  <option value="">-- Tanpa Unit / Yayasan Pusat --</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      [{u.code}] {u.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={formLoading}
+                className="px-5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm disabled:opacity-50"
+              >
+                {formLoading ? "Menyimpan..." : "Simpan Pengguna"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Tabel Pengguna */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs text-gray-600">
+            <thead className="bg-gray-50/70 text-[11px] uppercase tracking-wider text-gray-400 font-semibold border-b border-gray-200">
+              <tr>
+                <th className="px-4 py-3.5">Nama & Email</th>
+                <th className="px-4 py-3.5">Peran (Role)</th>
+                <th className="px-4 py-3.5">Unit / Bidang</th>
+                <th className="px-4 py-3.5">Verifikasi Email</th>
+                <th className="px-4 py-3.5">Tanggal Terdaftar</th>
+                <th className="px-4 py-3.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                    Memuat data pengguna...
+                  </td>
+                </tr>
+              ) : (
+                users.map((u) => (
+                  <tr key={u.id} className="hover:bg-gray-50/70 transition-colors">
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-semibold text-gray-900">{u.name}</p>
+                        {u.source === "HRMS" && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            HRMS
+                          </span>
+                        )}
+                        {!u.isActive && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                            Non-Aktif
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-gray-400">
+                        {u.email}
+                        {u.nip ? ` • NIP: ${u.nip}` : ""}
+                        {u.position ? ` (${u.position})` : ""}
+                      </p>
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 w-fit">
+                        <Shield className="w-3 h-3" />
+                        {u.role.name}
+                      </span>
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      {u.unit ? (
+                        <div>
+                          <span className="font-medium text-gray-800">{u.unit.name}</span>
+                          <span className="text-[10px] text-gray-400 block font-mono">
+                            {u.unit.code}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-gray-400 italic">Pusat Yayasan</span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      {u.isEmailVerified ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <CheckCircle className="w-3 h-3 text-emerald-600" />
+                          Terverifikasi
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                          <XCircle className="w-3 h-3 text-amber-600" />
+                          Belum Aktif
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap text-gray-400 text-[11px]">
+                      {new Date(u.createdAt).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap text-right">
+                      {u.id !== user.id && (
+                        <button
+                          onClick={() => handleDeleteUser(u.id, u.name)}
+                          className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                          title="Hapus Pengguna"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,54 @@
+name: CI/CD Pipeline - Deploy to Ubuntu Server
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    name: Test & Build Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Prisma Generate
+        run: npx prisma generate
+
+      - name: Build Next.js Application
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+  deploy-to-server:
+    name: Deploy to Internal Ubuntu Server
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    # Aktifkan job ini jika Anda menambahkan Secrets di GitHub Repository:
+    # UBUNTU_SERVER_HOST, UBUNTU_SERVER_USER, UBUNTU_SERVER_SSH_KEY, UBUNTU_PROJECT_PATH
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Execute Remote SSH Deploy Command
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.UBUNTU_SERVER_HOST }}
+          username: ${{ secrets.UBUNTU_SERVER_USER }}
+          key: ${{ secrets.UBUNTU_SERVER_SSH_KEY }}
+          port: ${{ secrets.UBUNTU_SERVER_PORT || 22 }}
+          script: |
+            cd ${{ secrets.UBUNTU_PROJECT_PATH || '/var/www/document-management' }}
+            chmod +x deploy.sh
+            ./deploy.sh
