@@ -11,10 +11,16 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
 
+  const urlError = searchParams.get("error");
+  const initialError =
+    urlError === "AccessDenied"
+      ? "Akun Anda tidak punya akses ke aplikasi."
+      : urlError || "";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState(initialError);
 
   const handleCredentialsLogin = async (e: React.FormEvent) => {
     e.preventDefault();

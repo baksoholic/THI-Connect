@@ -51,18 +51,9 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Kata sandi yang Anda masukkan salah.");
         }
 
-        // Validasi status aktif (termasuk dari sinkronisasi HRMS)
-        if (user.isActive === false) {
-          throw new Error(
-            "Akun Anda berstatus non-aktif (resign/dinonaktifkan). Hubungi Superadmin atau HRD."
-          );
-        }
-
-        // Validasi status aktif (termasuk dari sinkronisasi HRMS)
+        // Validasi status aktif / kunci akses akun
         if (!user.isActive) {
-          throw new Error(
-            "Akun Anda berstatus non-aktif. Hubungi Superadmin atau bagian HRD."
-          );
+          throw new Error("Akun Anda tidak punya akses ke aplikasi.");
         }
 
         // Validasi kepemilikan email
@@ -119,7 +110,7 @@ export const authOptions: NextAuthOptions = {
           });
         } else {
           if (!dbUser.isActive) {
-            return false;
+            return `/login?error=${encodeURIComponent("Akun Anda tidak punya akses ke aplikasi.")}`;
           }
           // Update googleId & verified status jika sudah ada
           if (!dbUser.googleId) {
