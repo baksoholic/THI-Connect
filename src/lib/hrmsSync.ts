@@ -88,10 +88,14 @@ export async function verifyHrmsRequest(
 }
 
 /**
- * Normalisasi nama role dari HRMS ke 4 role resmi aplikasi Persuratan
+ * Normalisasi nama role dari HRMS ke 6 role resmi aplikasi THI CONNECT
+ * Catatan: Pegawai biasa ('pegawai') dipetakan ke PIC_KPI (bukan KEPALA_UNIT),
+ * kecuali jabatannya secara eksplisit Kepala Unit / Kepala Sekolah.
  */
-function normalizeRoleName(rawRole?: string): string {
+function normalizeRoleName(rawRole?: string, position?: string): string {
   const upper = (rawRole || "").toUpperCase().trim();
+  const posUpper = (position || "").toUpperCase().trim();
+
   if (upper === "SUPERADMIN" || upper === "SUPER_ADMIN" || upper === "ADMIN") {
     return "SUPERADMIN";
   }
@@ -103,6 +107,9 @@ function normalizeRoleName(rawRole?: string): string {
   ) {
     return "YAYASAN";
   }
+  if (upper === "REVIEWER" || upper === "MONEV" || upper === "SATGAS_MONEV") {
+    return "REVIEWER";
+  }
   if (
     upper === "KEPALA_BIDANG" ||
     upper === "KABID" ||
@@ -113,7 +120,16 @@ function normalizeRoleName(rawRole?: string): string {
   ) {
     return "KEPALA_BIDANG";
   }
-  return "KEPALA_UNIT";
+  if (
+    upper === "KEPALA_UNIT" ||
+    upper === "KEPALA_SEKOLAH" ||
+    upper === "HEAD_OF_UNIT" ||
+    posUpper.includes("KEPALA SEKOLAH") ||
+    posUpper.includes("KEPALA UNIT")
+  ) {
+    return "KEPALA_UNIT";
+  }
+  return "PIC_KPI";
 }
 
 /**
@@ -222,8 +238,8 @@ export async function syncUsersFromHrms(users: HrmsUserPayload[]) {
         continue;
       }
 
-      const targetRoleName = normalizeRoleName(item.role);
-      const roleId = roleMap.get(targetRoleName) || roleMap.get("KEPALA_UNIT");
+      const targetRoleName = normalizeRoleName(item.role, position);
+      const roleId = roleMap.get(targetRoleName) || roleMap.get("PIC_KPI") || roleMap.get("KEPALA_UNIT");
       if (!roleId) {
         errors.push(`Role tidak ditemukan untuk ${email}`);
         continue;
@@ -266,7 +282,8 @@ export async function syncUsersFromHrms(users: HrmsUserPayload[]) {
             position: position !== undefined ? position : existing.position,
             name,
             email,
-            roleId,
+            // Pertahankan role jika sudah diedit manual oleh Superadmin di THI CONNECT
+            ...(existing.roleLocked ? {} : { roleId }),
             unitId: unitId !== null ? unitId : existing.unitId,
             isActive: isActive !== undefined ? isActive : existing.isActive,
             isEmailVerified: true,

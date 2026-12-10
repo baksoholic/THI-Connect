@@ -51,6 +51,7 @@ model User {
   googleId           String?             @unique @map("google_id")
   isEmailVerified    Boolean             @default(false) @map("is_email_verified")
   isActive           Boolean             @default(true) @map("is_active")
+  roleLocked         Boolean             @default(false) @map("role_locked")
   source             String              @default("LOCAL") // "LOCAL" atau "HRMS"
   syncedAt           DateTime?           @map("synced_at")
   avatarUrl          String?             @map("avatar_url")

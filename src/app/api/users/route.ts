@@ -151,3 +151,64 @@ export async function DELETE(req: Request) {
     );
   }
 }
+
+export async function PATCH(req: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
+  }
+
+  const currentUser = session.user as SessionUser;
+  if (currentUser.role !== "SUPERADMIN") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Hanya Superadmin yang berhak mengubah peran/data pengguna." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const { id, name, roleId, unitId, isActive, isEmailVerified, password } = await req.json();
+    if (!id) {
+      return NextResponse.json({ message: "ID pengguna wajib diisi." }, { status: 400 });
+    }
+
+    const updateData: any = {};
+    if (typeof name === "string" && name.trim()) updateData.name = name.trim();
+    if (typeof roleId === "string" && roleId) {
+      updateData.roleId = roleId;
+      updateData.roleLocked = true; // Kunci role agar sinkronisasi HRMS berikutnya tidak menimpa
+    }
+    if (unitId !== undefined) updateData.unitId = unitId || null;
+    if (typeof isActive === "boolean") updateData.isActive = isActive;
+    if (typeof isEmailVerified === "boolean") updateData.isEmailVerified = isEmailVerified;
+    if (typeof password === "string" && password.trim().length >= 6) {
+      updateData.passwordHash = await bcrypt.hash(password.trim(), 10);
+    }
+
+    const updated = await prisma.user.update({
+      where: { id },
+      data: updateData,
+      include: { role: true, unit: true },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: currentUser.id,
+        action: "UPDATE_USER_ROLE",
+        entityType: "USER",
+        entityId: updated.id,
+        details: `Superadmin memperbarui data/role ${updated.email} menjadi ${updated.role.name}`,
+      },
+    });
+
+    return NextResponse.json({
+      message: "Data dan hak akses pengguna berhasil diperbarui.",
+      user: updated,
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { message: "Gagal memperbarui data pengguna.", error: error.message },
+      { status: 500 }
+    );
+  }
+}

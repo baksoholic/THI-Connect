@@ -2,7 +2,18 @@
 
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
-import { Users, UserPlus, Trash2, Shield, CheckCircle, XCircle, AlertCircle } from "lucide-react";
+import {
+  Users,
+  UserPlus,
+  Trash2,
+  Shield,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  Edit3,
+  Search,
+  X,
+} from "lucide-react";
 import { SessionUser } from "@/types";
 
 interface UserRecord {
@@ -49,6 +60,20 @@ export default function UserManagementPage() {
   const [unitId, setUnitId] = useState("");
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState("");
+
+  // Search & Filter states
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+
+  // Edit User Modal states
+  const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editRoleId, setEditRoleId] = useState("");
+  const [editUnitId, setEditUnitId] = useState("");
+  const [editIsActive, setEditIsActive] = useState(true);
+  const [editPassword, setEditPassword] = useState("");
+  const [editLoading, setEditLoading] = useState(false);
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -120,6 +145,57 @@ export default function UserManagementPage() {
       setFormLoading(false);
     }
   };
+
+  const openEditUser = (u: UserRecord) => {
+    setEditingUser(u);
+    setEditName(u.name);
+    setEditRoleId(u.role.id);
+    setEditUnitId(u.unit?.id || "");
+    setEditIsActive(u.isActive !== false);
+    setEditPassword("");
+  };
+
+  const handleUpdateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setEditLoading(true);
+    try {
+      const res = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingUser.id,
+          name: editName,
+          roleId: editRoleId,
+          unitId: editUnitId || null,
+          isActive: editIsActive,
+          ...(editPassword.trim().length >= 6 ? { password: editPassword.trim() } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) alert(data.message || "Gagal memperbarui pengguna.");
+      else {
+        setEditingUser(null);
+        fetchUsers();
+      }
+    } catch (err) {
+      alert("Terjadi kesalahan saat memperbarui pengguna.");
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const q = search.toLowerCase().trim();
+    const matchSearch =
+      !q ||
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      (u.nip || "").toLowerCase().includes(q);
+    const matchRole = !roleFilter || u.role.name === roleFilter;
+    const matchSource = !sourceFilter || u.source === sourceFilter;
+    return matchSearch && matchRole && matchSource;
+  });
 
   const handleDeleteUser = async (userId: string, userName: string) => {
     if (!confirm(`Hapus pengguna "${userName}" secara permanen?`)) return;
@@ -276,6 +352,46 @@ export default function UserManagementPage() {
         </div>
       )}
 
+      {/* Filter & Pencarian Pengguna */}
+      <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-wrap gap-3 items-center justify-between">
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Cari nama, email, atau NIP..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2 items-center">
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none"
+          >
+            <option value="">Semua Role</option>
+            {roles.map((r) => (
+              <option key={r.id} value={r.name}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none"
+          >
+            <option value="">Semua Sumber</option>
+            <option value="HRMS">Sinkronisasi HRMS</option>
+            <option value="LOCAL">Lokal THI CONNECT</option>
+          </select>
+          <span className="text-[11px] font-semibold text-gray-500 px-2">
+            Total: {filteredUsers.length} akun
+          </span>
+        </div>
+      </div>
+
       {/* Tabel Pengguna */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -298,7 +414,7 @@ export default function UserManagementPage() {
                   </td>
                 </tr>
               ) : (
-                users.map((u) => (
+                filteredUsers.map((u) => (
                   <tr key={u.id} className="hover:bg-gray-50/70 transition-colors">
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
@@ -364,15 +480,24 @@ export default function UserManagementPage() {
                     </td>
 
                     <td className="px-4 py-3.5 whitespace-nowrap text-right">
-                      {u.id !== user.id && (
+                      <div className="flex items-center justify-end gap-1">
                         <button
-                          onClick={() => handleDeleteUser(u.id, u.name)}
-                          className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                          title="Hapus Pengguna"
+                          onClick={() => openEditUser(u)}
+                          className="p-1.5 text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
+                          title="Review & Edit Role / Unit"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Edit3 className="w-4 h-4" />
                         </button>
-                      )}
+                        {u.id !== user.id && (
+                          <button
+                            onClick={() => handleDeleteUser(u.id, u.name)}
+                            className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                            title="Hapus Pengguna"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -381,6 +506,110 @@ export default function UserManagementPage() {
           </table>
         </div>
       </div>
+
+      {/* Modal Edit Role & Unit Pengguna */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100">
+            <div className="px-6 py-4 bg-[#005929] text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold">Review & Edit Role Pengguna</h3>
+                <p className="text-[11px] text-emerald-100">{editingUser.email}</p>
+              </div>
+              <button onClick={() => setEditingUser(null)} className="p-1 hover:bg-white/10 rounded-lg">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateUser} className="p-6 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Nama Lengkap</label>
+                <input
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-[#005929]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Peran (Role) di THI CONNECT
+                </label>
+                <select
+                  value={editRoleId}
+                  onChange={(e) => setEditRoleId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
+                >
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} — {r.description}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[10px] text-gray-400 mt-1 block">
+                  Role yang diubah manual akan dikunci agar tidak tertimpa saat sinkronisasi HRMS berikutnya.
+                </span>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Unit / Bidang</label>
+                <select
+                  value={editUnitId}
+                  onChange={(e) => setEditUnitId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
+                >
+                  <option value="">-- Tanpa Unit / Yayasan Pusat --</option>
+                  {units.map((un) => (
+                    <option key={un.id} value={un.id}>
+                      [{un.code}] {un.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Reset Kata Sandi (Opsional)
+                </label>
+                <input
+                  type="password"
+                  placeholder="Kosongkan jika tidak ingin mengubah sandi"
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-[#005929]"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 font-semibold text-gray-700 pt-1">
+                <input
+                  type="checkbox"
+                  checked={editIsActive}
+                  onChange={(e) => setEditIsActive(e.target.checked)}
+                />
+                Akun Aktif (diizinkan masuk ke THI CONNECT)
+              </label>
+
+              <div className="pt-3 flex justify-end gap-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingUser(null)}
+                  className="px-4 py-2 font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={editLoading}
+                  className="px-5 py-2 font-bold text-white bg-[#005929] hover:bg-[#00834A] rounded-xl disabled:opacity-50"
+                >
+                  {editLoading ? "Menyimpan..." : "Simpan Perubahan"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
