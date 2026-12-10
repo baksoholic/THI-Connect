@@ -1,190 +1,105 @@
-# Panduan Deployment ke Ubuntu Server Menggunakan Docker Container & Integrasi GitHub
+# Panduan Deployment THI CONNECT di Ubuntu Server (Satu Server dengan HRMS)
 
-Dokumen ini memandu langkah-langkah *deployment* aplikasi **Sistem Informasi Persuratan dan Laporan YPI Tunas Harapan Ilahi** ke server internal (Ubuntu Server 20.04 / 22.04 / 24.04 LTS) menggunakan Docker Container serta cara menghubungkannya ke GitHub agar setiap ada pembaruan kode (*commit update*), aplikasi dapat diperbarui dengan cepat dan otomatis.
-
----
-
-## 🏗️ Arsitektur Deployment
-
-```
-[ Developer / Admin PC ]
-        │  (git push)
-        ▼
-[ GitHub Repository (Private) ]
-        │
-   ┌────┴────────────────────────┐
-   │ (Pilihan A: SSH Action)     │ (Pilihan B: Manual/Cron ./deploy.sh)
-   ▼                             ▼
-┌──────────────────────────────────────────────────────────────┐
-│                  UBUNTU SERVER (INTERNAL)                    │
-│                                                              │
-│   Port 80/443  ───► [ Nginx Reverse Proxy ]                  │
-│                             │                                │
-│                        (proxy_pass)                          │
-│                             ▼                                │
-│   Port 3000    ───► [ Docker: Next.js App ]                  │
-│                             │                                │
-│                   [ Persistent Volumes ]                     │
-│                   ├── Database SQLite/PostgreSQL             │
-│                   └── Fallback Uploads Folder                │
-└──────────────────────────────────────────────────────────────┘
-```
+Dokumen ini memandu langkah-langkah *deployment* aplikasi **THI CONNECT** (Persuratan, Laporan, & THI KPI Tracking System) ke **Ubuntu Server internal yang sama dengan aplikasi HRMS (`guru-manager-pro`)** menggunakan **Docker Container**, tanpa bentrok port.
 
 ---
 
-## 📌 Bagian 1: Mengunggah Kode ke GitHub dari Komputer Lokal
+## 🏗️ Arsitektur Co-Hosting (HRMS + THI CONNECT dalam 1 Ubuntu Server)
 
-Jika proyek ini belum diunggah ke repositori GitHub:
+```text
+[ Pengguna / Browser Jaringan Internal ]
+     │
+     ├──► Port 80   (atau hrms.thi.sch.id)     ──► [ Docker: hrms_frontend & hrms_backend (MongoDB) ]
+     └──► Port 3000 (atau connect.thi.sch.id)  ──► [ Docker: thi_connect_app (Next.js + Prisma) ]
+                                                         ▲
+                                                         │ Sinkronisasi REST API & Webhook
+                                                         │ via http://host.docker.internal
+                                                         ▼
+                                                   [ hrms_backend ]
+```
 
-1. **Buat Repositori Baru di GitHub**:
-   - Buka [GitHub](https://github.com/new).
-   - Beri nama repositori, misalnya: `persuratan-ypi-thi`.
-   - Pilih visibilitas **Private** (disarankan untuk sistem internal yayasan).
-   - Jangan centang initialize README (karena kita sudah memiliki kode).
-
-2. **Inisialisasi Git & Push Kode dari Komputer Anda**:
-   Buka Terminal / PowerShell di folder proyek ini (`g:\DOCUMENT MANAGEMENT`):
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit: Sistem Persuratan & Laporan YPI THI"
-   git branch -M main
-   git remote add origin https://github.com/USERNAME_ANDA/persuratan-ypi-thi.git
-   git push -u origin main
-   ```
+* **HRMS (`guru-manager-pro`)** berjalan di port `80` (frontend) dan `8000` (backend internal).
+* **THI CONNECT** berjalan di port `3000` (`${PORT:-3000}:3000`), sehingga **tidak terjadi bentrok port**.
 
 ---
 
-## 📌 Bagian 2: Persiapan di Ubuntu Server
+## 📌 Langkah 1: Clone & Siapkan THI CONNECT di Ubuntu Server
 
-Masuk ke Ubuntu Server Anda melalui terminal SSH:
+Masuk ke Ubuntu Server via SSH (di direktori `/var/www`, berdampingan dengan folder `guru-manager-pro`):
+
 ```bash
-ssh user@ip-server-anda
-```
-
-### 1. Instalasi Docker, Docker Compose, Git & Nginx
-Jalankan perintah berikut di Ubuntu Server:
-```bash
-sudo apt update && sudo apt upgrade -y
-sudo apt install -y git curl ufw nginx docker.io docker-compose-v2
-
-# Berikan hak akses docker ke user Anda (agar tidak perlu selalu sudo)
-sudo usermod -aG docker $USER
-newgrp docker
-
-# Aktifkan service docker
-sudo systemctl enable --now docker
-```
-
-### 2. Clone Repositori dari GitHub
-Pindahkan ke direktori web (misal `/var/www`):
-```bash
-sudo mkdir -p /var/www
-sudo chown -R $USER:$USER /var/www
 cd /var/www
+git clone https://github.com/baksoholic/THI-Connect.git thi-connect
+cd thi-connect
 
-# Clone repositori GitHub Anda
-git clone https://github.com/USERNAME_ANDA/persuratan-ypi-thi.git document-management
-cd document-management
-```
-
-### 3. Konfigurasi Environment Produksi
-Salin template konfigurasi:
-```bash
+# Salin konfigurasi environment
 cp .env.example .env
 nano .env
 ```
-Sesuaikan variabel penting di dalam file `.env`:
-- `NEXTAUTH_URL`: Ganti dengan IP Server atau Domain internal Anda (contoh: `http://192.168.1.100` atau `http://persuratan.tunasharapanilahi.sch.id`).
-- `NEXTAUTH_SECRET`: Masukkan string acak panjang untuk enkripsi sesi.
-- `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET`: Kredensial OAuth (bisa juga diisi nanti via menu Pengaturan Sistem Superadmin).
-- `GDRIVE_CLIENT_EMAIL`, `GDRIVE_PRIVATE_KEY`, `GDRIVE_FOLDER_ID`: Kredensial Google Drive Yayasan.
+
+Sesuaikan `.env` di `/var/www/thi-connect/.env`:
+```env
+NEXTAUTH_URL="http://IP-SERVER-UBUNTU:3000"
+NEXTAUTH_SECRET="ganti-dengan-string-acak-panjang-minimal-32-karakter"
+
+# Koneksi ke HRMS di server yang sama
+HRMS_API_URL="http://host.docker.internal"
+HRMS_API_KEY="SAMAKAN_DENGAN_WEBHOOK_CRON_SECRET_DI_HRMS"
+HRMS_WEBHOOK_SECRET="SAMAKAN_DENGAN_WEBHOOK_CRON_SECRET_DI_HRMS"
+```
 
 ---
 
-## 📌 Bagian 3: Menjalankan Aplikasi dengan Docker
+## 📌 Langkah 2: Build & Jalankan Container Docker
 
-### 1. Eksekusi Skrip Deployment Pertama Kali
-Kami telah menyediakan skrip otomatis [`deploy.sh`](file:///g:/DOCUMENT%20MANAGEMENT/deploy.sh):
 ```bash
 chmod +x deploy.sh
 ./deploy.sh
-```
 
-Perintah di atas akan:
-1. Membangun (*build*) Docker image berbasis Node 20 Alpine yang ringan dan aman.
-2. Menjalankan migrasi skema database Prisma secara otomatis.
-3. Menyalakan kontainer di port `3000`.
-
-### 2. Jalankan Seeding Akun Demo Awal
-Setelah kontainer aktif, isi data role, unit, dan akun awal dengan perintah:
-```bash
+# Isi database awal (Role, Struktur Organisasi, Periode 2026/2027, KPI, & Akun Demo)
 docker compose exec app node prisma/seed.js
 ```
 
-### 3. Periksa Status Kontainer
+Periksa status container:
 ```bash
 docker compose ps
-docker compose logs -f app
+```
+Pastikan `thi_connect_app` berstatus `Up` pada port `0.0.0.0:3000->3000/tcp`.
+
+---
+
+## 📌 Langkah 3: Hubungkan Webhook dari HRIS ke THI CONNECT
+
+Di folder HRIS Ubuntu Server (`/var/www/guru-manager-pro/backend/.env` atau `docker-compose.yml` HRIS), pastikan variabel berikut aktif:
+
+```env
+DMS_WEBHOOK_URL=http://host.docker.internal:3000/api/integrations/hrms/webhook
+DMS_API_KEY=SAMAKAN_DENGAN_HRMS_WEBHOOK_SECRET_DI_ATAS
 ```
 
----
-
-## 📌 Bagian 4: Menghubungkan Nginx Reverse Proxy & Port 80
-
-Agar aplikasi dapat diakses langsung melalui IP atau Domain tanpa mengetikkan port `:3000`, gunakan Nginx:
-
-1. Salin konfigurasi Nginx yang telah kami sediakan:
-   ```bash
-   sudo cp nginx/app.conf /etc/nginx/sites-available/document-management
-   ```
-
-2. Buka file konfigurasi dan sesuaikan nama domain/IP Anda:
-   ```bash
-   sudo nano /etc/nginx/sites-available/document-management
-   # Ubah baris 'server_name' sesuai IP/domain Ubuntu Server Anda
-   ```
-
-3. Aktifkan konfigurasi dan reload Nginx:
-   ```bash
-   sudo ln -s /etc/nginx/sites-available/document-management /etc/nginx/sites-enabled/
-   sudo rm -f /etc/nginx/sites-enabled/default  # Hapus halaman default nginx jika ada
-   sudo nginx -t
-   sudo systemctl reload nginx
-   ```
-
-Sekarang Anda dapat membuka browser di laptop/PC jaringan internal:
-👉 **`http://IP-SERVER-UBUNTU`** atau **`http://persuratan.tunasharapanilahi.sch.id`**
+*(Jika HRIS frontend memakai port `80` untuk proxy `/api/*` ke `hrms_backend`, maka dari dalam container THI CONNECT cukup memanggil `http://host.docker.internal` sebagai `HRMS_API_URL`)*.
 
 ---
 
-## 📌 Bagian 5: Alur Otomatisasi Update (Commit Update dari GitHub)
+## 📌 Langkah 4: (Opsional) Nginx Reverse Proxy untuk Subdomain
 
-Terdapat 2 metode yang dapat Anda pilih sesuai kondisi jaringan server:
+Jika menggunakan subdomain (misal `connect.tunasharapanilahi.sch.id` dan `hris.tunasharapanilahi.sch.id`):
+1. Salin [`nginx/app.conf`](nginx/app.conf) ke `/etc/nginx/sites-available/thi-connect`.
+2. Sesuaikan `server_name connect.tunasharapanilahi.sch.id;`.
+3. Aktifkan & reload Nginx:
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/thi-connect /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
 
-### 🌟 METODE A: Satu-Klik Update di Server (Rekomendasi untuk Server Internal / LAN)
-Kapan pun developer melakukan `git commit` dan `git push` ke GitHub, untuk memperbarui server Anda hanya perlu menjalankan satu perintah ini di Ubuntu Server:
+---
+
+## 🔄 Update Aplikasi dari GitHub (`git pull`)
+
+Setiap ada update kode terbaru yang sudah di-push ke `https://github.com/baksoholic/THI-Connect.git`:
+
 ```bash
-cd /var/www/document-management
+cd /var/www/thi-connect
 ./deploy.sh
 ```
-Skrip `deploy.sh` akan otomatis:
-- Menarik kode terbaru (`git pull origin main`).
-- Membangun ulang image Docker dengan kode baru.
-- Menjalankan kontainer baru tanpa menghapus data database dan dokumen yang sudah diunggah.
-- Membersihkan cache lama.
-
----
-
-### 🌟 METODE B: CI/CD Otomatis Menggunakan GitHub Actions
-Jika Ubuntu Server Anda dapat diakses melalui SSH dari internet (memiliki IP Publik, Cloudflare Tunnel, Tailscale, atau Port Forwarding):
-
-Kami telah membuatkan file alur kerja GitHub Actions di [`.github/workflows/deploy.yml`](file:///g:/DOCUMENT%20MANAGEMENT/.github/workflows/deploy.yml).
-
-1. Buka Repositori GitHub Anda &gt; **Settings** &gt; **Secrets and variables** &gt; **Actions**.
-2. Tambahkan **Repository Secrets** berikut:
-   - `UBUNTU_SERVER_HOST`: IP Publik atau Domain SSH server Anda.
-   - `UBUNTU_SERVER_USER`: Username Ubuntu (contoh: `ubuntu` atau `admin`).
-   - `UBUNTU_SERVER_SSH_KEY`: Private Key SSH server (`id_rsa` / `id_ed25519`).
-   - `UBUNTU_PROJECT_PATH`: Lokasi folder di server (contoh: `/var/www/document-management`).
-3. Selesai! Setiap kali Anda melakukan `git push origin main`, GitHub Actions akan otomatis memvalidasi build dan memerintahkan server Anda mengeksekusi `./deploy.sh` secara otomatis.
+Skrip `deploy.sh` otomatis menarik commit terbaru dari GitHub, mem-build ulang image Docker, dan me-restart container tanpa menghapus database (`app_data`) maupun file upload (`app_uploads`).

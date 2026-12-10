@@ -54,11 +54,11 @@ export default function RegisterPage() {
         </Link>
 
         <div className="text-center mb-6">
-          <h1 className="text-xl font-black text-gray-900 tracking-tight">
-            Pendaftaran Pengguna
+          <h1 className="text-xl font-black text-[#005929] tracking-tight">
+            Pendaftaran THI CONNECT
           </h1>
           <p className="text-xs text-gray-500 mt-1">
-            Daftarkan akun Kepala Unit / Kepala Bidang YPI THI
+            Daftarkan akun Kepala Unit / Kepala Bidang YPI Tunas Harapan Ilahi
           </p>
         </div>
 

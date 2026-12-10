@@ -8,10 +8,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: ypi_thi_document_app
+    container_name: thi_connect_app
     restart: always
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - NODE_ENV=production
       - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:3000}
@@ -25,6 +27,11 @@ services:
       - GDRIVE_CLIENT_EMAIL=${GDRIVE_CLIENT_EMAIL:-}
       - GDRIVE_PRIVATE_KEY=${GDRIVE_PRIVATE_KEY:-}
       - GDRIVE_FOLDER_ID=${GDRIVE_FOLDER_ID:-}
+      # Integrasi HRMS (guru-manager-pro di server yang sama)
+      - HRMS_API_URL=${HRMS_API_URL:-http://host.docker.internal}
+      - HRMS_API_KEY=${HRMS_API_KEY:-}
+      - HRMS_WEBHOOK_SECRET=${HRMS_WEBHOOK_SECRET:-}
+      - HRMS_AUTO_SYNC_ENABLED=${HRMS_AUTO_SYNC_ENABLED:-true}
       # SMTP Email
       - SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}
       - SMTP_PORT=${SMTP_PORT:-587}

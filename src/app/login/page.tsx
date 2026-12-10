@@ -57,14 +57,14 @@ function LoginForm() {
     <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 border border-emerald-800/20">
       {/* Header & Logo */}
       <div className="text-center mb-6">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-emerald-700/30 mx-auto mb-3">
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#005929] to-[#00834A] flex items-center justify-center text-white font-black text-2xl shadow-lg mx-auto mb-3 border border-[#C6A15B]/50">
           THI
         </div>
-        <h1 className="text-xl font-black text-gray-900 tracking-tight">
-          YPI Tunas Harapan Ilahi
+        <h1 className="text-xl font-black text-[#005929] tracking-tight">
+          THI CONNECT
         </h1>
         <p className="text-xs text-gray-500 mt-1">
-          Sistem Informasi Persuratan & Laporan Dinas
+          Sistem Persuratan, Laporan & KPI Tracking YPI Tunas Harapan Ilahi
         </p>
       </div>
 

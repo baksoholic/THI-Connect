@@ -45,15 +45,15 @@ export default function Navbar({ user }: NavbarProps) {
         <div className="flex justify-between h-16 items-center">
           {/* Brand Logo & Name */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-emerald-700/20">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#005929] to-[#00834A] flex items-center justify-center text-white font-black text-lg shadow-md border border-[#C6A15B]/40">
               THI
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-gray-900 leading-tight">
-                YPI Tunas Harapan Ilahi
+              <h1 className="text-base sm:text-lg font-black text-[#005929] leading-tight tracking-tight">
+                THI CONNECT
               </h1>
-              <p className="text-xs text-gray-500 font-medium">
-                Sistem Persuratan & Laporan Dinas
+              <p className="text-[11px] text-gray-500 font-medium">
+                Persuratan, Laporan & KPI Tracking — YPI THI
               </p>
             </div>
           </div>

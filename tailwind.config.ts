@@ -9,6 +9,12 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        thi: {
+          primary: "#005929",
+          secondary: "#00834A",
+          gold: "#C6A15B",
+          bg: "#F5F7F6",
+        },
         brand: {
           50: "#ecfdf5",
           100: "#d1fae5",

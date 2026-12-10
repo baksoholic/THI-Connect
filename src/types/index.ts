@@ -1,4 +1,10 @@
-export type RoleType = "SUPERADMIN" | "YAYASAN" | "KEPALA_UNIT" | "KEPALA_BIDANG";
+export type RoleType =
+  | "SUPERADMIN"
+  | "YAYASAN"
+  | "KEPALA_UNIT"
+  | "KEPALA_BIDANG"
+  | "PIC_KPI"
+  | "REVIEWER";
 
 export interface SessionUser {
   id: string;
