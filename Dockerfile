@@ -54,5 +54,5 @@ USER nextjs
 
 EXPOSE 3000
 
-# Jalankan migrasi schema dan start server
-CMD ["sh", "-c", "npx prisma db push && npm run start"]
+# Jalankan migrasi schema, auto-seed jika DB kosong, dan start server
+CMD ["sh", "-c", "npx prisma db push && node prisma/ensure-seed.js && npm run start"]
