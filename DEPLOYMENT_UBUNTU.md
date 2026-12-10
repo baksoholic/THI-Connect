@@ -39,14 +39,47 @@ nano .env
 
 Sesuaikan `.env` di `/var/www/thi-connect/.env`:
 ```env
-NEXTAUTH_URL="http://IP-SERVER-UBUNTU:3000"
+NEXTAUTH_URL="https://connect.thi.web.id"
 NEXTAUTH_SECRET="ganti-dengan-string-acak-panjang-minimal-32-karakter"
 
 # Koneksi ke HRMS di server yang sama
 HRMS_API_URL="http://host.docker.internal"
 HRMS_API_KEY="SAMAKAN_DENGAN_WEBHOOK_CRON_SECRET_DI_HRMS"
 HRMS_WEBHOOK_SECRET="SAMAKAN_DENGAN_WEBHOOK_CRON_SECRET_DI_HRMS"
+
+# Isi jika menjalankan cloudflared khusus di container THI CONNECT:
+CLOUDFLARE_TUNNEL_TOKEN=""
 ```
+
+---
+
+## 🌐 Langkah 2B: Konfigurasi Cloudflare Tunnel (`https://connect.thi.web.id`)
+
+Pilih salah satu dari dua opsi di bawah ini sesuai cara Anda menjalankan Cloudflare Tunnel di Ubuntu Server:
+
+### Opsi 1: Menggunakan Tunnel yang Sudah Ada (Bare-metal Ubuntu atau di Container HRMS) — *Paling Praktis*
+Jika `cloudflared` sudah berjalan di Ubuntu Server atau di container HRMS untuk domain `thi.web.id`:
+1. Buka **Cloudflare Zero Trust Dashboard** &gt; **Networks** &gt; **Tunnels** &gt; pilih tunnel aktif Anda &gt; **Configure**.
+2. Masuk ke tab **Public Hostname** &gt; klik **Add a public hostname**:
+   - **Subdomain**: `connect`
+   - **Domain**: `thi.web.id`
+   - **Service Type**: `HTTP`
+   - **URL**:
+     - Isi `localhost:3000` jika `cloudflared` terinstal langsung di Ubuntu Server.
+     - Isi `host.docker.internal:3000` (atau `IP-LOKAL-UBUNTU:3000`) jika `cloudflared` berjalan di dalam Docker container HRMS.
+3. Simpan (*Save hostname*). Cloudflare otomatis membuat DNS CNAME untuk `connect.thi.web.id`.
+
+### Opsi 2: Menjalankan Container `cloudflared` Khusus di THI CONNECT
+1. Buat Tunnel baru di Cloudflare Zero Trust, salin **Tunnel Token** ke `.env` (`CLOUDFLARE_TUNNEL_TOKEN=...`).
+2. Di Cloudflare Public Hostname, arahkan `connect.thi.web.id` ke Service `HTTP` → **`app:3000`**.
+3. Jalankan container beserta tunnel:
+   ```bash
+   docker compose --profile tunnel up -d
+   ```
+
+> ⚠️ **Penting untuk Google OAuth 2.0**:
+> Pastikan di **Google Cloud Console &gt; Credentials &gt; OAuth 2.0 Client IDs**, Anda mendaftarkan Authorized Redirect URI:
+> `https://connect.thi.web.id/api/auth/callback/google`
 
 ---
 

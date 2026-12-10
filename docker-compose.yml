@@ -46,6 +46,22 @@ services:
       - thi_network
 
   # ========================================================
+  # Cloudflare Tunnel (untuk domain https://connect.thi.web.id)
+  # Aktifkan dengan: docker compose --profile tunnel up -d
+  # ========================================================
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: thi_connect_tunnel
+    restart: unless-stopped
+    profiles:
+      - tunnel
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - app
+    networks:
+      - thi_network
+
+  # ========================================================
   # Opsional: PostgreSQL Database (Jika ingin menggunakan PostgreSQL)
   # ========================================================
   # db:
