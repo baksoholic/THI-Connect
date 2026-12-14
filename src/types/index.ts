@@ -3,6 +3,7 @@ export type RoleType =
   | "YAYASAN"
   | "KEPALA_UNIT"
   | "KEPALA_BIDANG"
+  | "STAFF_TU"
   | "PIC_KPI"
   | "REVIEWER";
 
@@ -11,6 +12,8 @@ export interface SessionUser {
   name: string;
   email: string;
   role: RoleType;
+  subRole?: string | null;
+  mustChangePassword?: boolean;
   unitId?: string | null;
   unitCode?: string | null;
   unitName?: string | null;
@@ -26,13 +29,14 @@ export type DocumentCategory =
   | "PROPOSAL"
   | "LAINNYA";
 
-export type DocumentStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED";
+export type DocumentStatus = "DRAFT" | "SUBMITTED" | "IN_REVIEW" | "APPROVED" | "REJECTED";
 
 export interface DocumentItem {
   id: string;
   documentNumber: string;
   title: string;
   category: string;
+  scope?: string;
   originalFilename: string;
   storedFilename: string;
   gdriveFileId: string;
@@ -71,5 +75,16 @@ export interface DocumentItem {
       name: string;
       email: string;
     };
+  }>;
+  approvalSteps?: Array<{
+    id: string;
+    stepOrder: number;
+    stepName: string;
+    approverRole: string;
+    approverSubRole?: string | null;
+    status: string;
+    notes?: string | null;
+    actedAt?: Date | string | null;
+    approver?: { id: string; name: string } | null;
   }>;
 }

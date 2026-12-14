@@ -52,6 +52,8 @@ model User {
   isEmailVerified    Boolean             @default(false) @map("is_email_verified")
   isActive           Boolean             @default(true) @map("is_active")
   roleLocked         Boolean             @default(false) @map("role_locked")
+  mustChangePassword Boolean             @default(false) @map("must_change_password")
+  subRole            String?             @map("sub_role") // Untuk Yayasan: KETUA, BENDAHARA, SEKRETARIS
   source             String              @default("LOCAL") // "LOCAL" atau "HRMS"
   syncedAt           DateTime?           @map("synced_at")
   avatarUrl          String?             @map("avatar_url")
@@ -73,6 +75,7 @@ model User {
   kpiHistories          KpiRealizationHistory[]
   kpiEvaluations        KpiEvaluation[]
   workPrograms          WorkProgram[]
+  approvalSteps         DocumentApprovalStep[]  @relation("StepApprover")
 
   @@map("users")
 }
@@ -94,6 +97,7 @@ model Document {
   documentNumber     String           @unique @map("document_number")
   title              String
   category           String           // SURAT_MASUK, SURAT_KELUAR, LAPORAN_BULANAN, LAPORAN_KEUANGAN, LAPORAN_KEGIATAN, LAINNYA
+  scope              String           @default("YAYASAN") // "YAYASAN" atau "INTERNAL_UNIT" (untuk Staff TU Unit)
   originalFilename   String           @map("original_filename")
   storedFilename     String           @map("stored_filename")
   gdriveFileId       String           @map("gdrive_file_id")
@@ -114,6 +118,7 @@ model Document {
   approver           User?            @relation("ApproverRelation", fields: [approvedById], references: [id])
   unit               Unit             @relation(fields: [unitId], references: [id])
   accesses           DocumentAccess[]
+  approvalSteps      DocumentApprovalStep[]
 
   @@map("documents")
 }
@@ -380,4 +385,44 @@ model WorkProgramKpi {
 
   @@unique([workProgramId, indicatorId])
   @@map("work_program_kpis")
+}
+
+// ========================================================
+// ALUR PERSETUJUAN BERJENJANG (MULTI-STAGE APPROVAL FLOW)
+// ========================================================
+
+model ApprovalFlow {
+  id               String   @id @default(uuid())
+  documentCategory String   @map("document_category") // SURAT_MASUK, SURAT_KELUAR, LAPORAN_KEUANGAN, PROPOSAL, dll
+  stepOrder        Int      @map("step_order")
+  stepName         String   @map("step_name") // e.g., "Verifikasi Kabid", "Persetujuan Sekretaris", "Approval Ketua Yayasan"
+  approverRole     String   @map("approver_role") // KEPALA_BIDANG, YAYASAN, SUPERADMIN
+  approverSubRole  String?  @map("approver_sub_role") // KETUA, BENDAHARA, SEKRETARIS (opsional)
+  approverUserId   String?  @map("approver_user_id") // Opsional jika ditujukan ke user spesifik
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([documentCategory, stepOrder])
+  @@map("approval_flows")
+}
+
+model DocumentApprovalStep {
+  id              String    @id @default(uuid())
+  documentId      String    @map("document_id")
+  stepOrder       Int       @map("step_order")
+  stepName        String    @map("step_name")
+  approverRole    String    @map("approver_role")
+  approverSubRole String?   @map("approver_sub_role")
+  approverUserId  String?   @map("approver_user_id")
+  status          String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  notes           String?
+  actedAt         DateTime? @map("acted_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  document        Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  approver        User?     @relation("StepApprover", fields: [approverUserId], references: [id])
+
+  @@unique([documentId, stepOrder])
+  @@map("document_approval_steps")
 }

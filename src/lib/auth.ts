@@ -70,6 +70,8 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
           name: user.name,
           email: user.email,
           role: user.role.name as any,
+          subRole: user.subRole,
+          mustChangePassword: user.mustChangePassword,
           unitId: user.unitId,
           unitCode: user.unit?.code,
           unitName: user.unit?.name,
@@ -129,10 +131,12 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
       }
       return true;
     },
-    async jwt({ token, user, trigger, session }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = (user as any).role;
+        token.subRole = (user as any).subRole;
+        token.mustChangePassword = (user as any).mustChangePassword;
         token.unitId = (user as any).unitId;
         token.unitCode = (user as any).unitCode;
         token.unitName = (user as any).unitName;
@@ -146,6 +150,8 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
         if (dbUser) {
           token.id = dbUser.id;
           token.role = dbUser.role.name;
+          token.subRole = dbUser.subRole;
+          token.mustChangePassword = dbUser.mustChangePassword;
           token.unitId = dbUser.unitId;
           token.unitCode = dbUser.unit?.code;
           token.unitName = dbUser.unit?.name;
@@ -159,6 +165,8 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
         const customUser = session.user as SessionUser;
         customUser.id = token.id as string;
         customUser.role = token.role as any;
+        customUser.subRole = token.subRole as string | null | undefined;
+        customUser.mustChangePassword = Boolean(token.mustChangePassword);
         customUser.unitId = token.unitId as string | undefined;
         customUser.unitCode = token.unitCode as string | undefined;
         customUser.unitName = token.unitName as string | undefined;

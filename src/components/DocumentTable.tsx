@@ -74,9 +74,33 @@ export default function DocumentTable({
     }
   };
 
-  // Handler: Approve Dokumen (Superadmin)
-  const handleApprove = async (docId: string) => {
-    const notes = prompt("Masukkan catatan persetujuan Yayasan (opsional):");
+  // Handler: Ajukan Approval Berjenjang ke Yayasan
+  const handleSubmitApproval = async (docId: string) => {
+    if (!confirm("Ajukan dokumen ini ke alur persetujuan Yayasan?")) return;
+    setActionLoadingId(docId);
+    try {
+      const res = await fetch(`/api/documents/${docId}/submit-approval`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) alert(data.message || "Gagal mengajukan approval.");
+      else alert(data.message);
+      onRefresh();
+    } catch (e) {
+      console.error(e);
+      alert("Terjadi kesalahan.");
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // Handler: Approve / Reject Dokumen (Superadmin / Yayasan / Kabid sesuai tahap)
+  const handleApprove = async (docId: string, action: "APPROVE" | "REJECT" = "APPROVE") => {
+    const notes = prompt(
+      action === "REJECT"
+        ? "Masukkan alasan penolakan:"
+        : "Masukkan catatan persetujuan Yayasan (opsional):"
+    );
     if (notes === null) return; // Batal klik
 
     setActionLoadingId(docId);
@@ -84,10 +108,10 @@ export default function DocumentTable({
       const res = await fetch(`/api/documents/${docId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes }),
+        body: JSON.stringify({ notes, action }),
       });
       const data = await res.json();
-      if (!res.ok) alert(data.message || "Gagal menyetujui dokumen.");
+      if (!res.ok) alert(data.message || "Gagal memproses persetujuan.");
       onRefresh();
     } catch (e) {
       console.error(e);
@@ -179,9 +203,16 @@ export default function DocumentTable({
                             <FileText className="w-4 h-4" />
                           </div>
                           <div>
-                            <span className="font-mono text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                              {doc.documentNumber}
-                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                {doc.documentNumber}
+                              </span>
+                              {doc.scope === "INTERNAL_UNIT" && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  INTERNAL UNIT
+                                </span>
+                              )}
+                            </div>
                             <p className="font-semibold text-gray-900 mt-1 leading-snug">
                               {doc.title}
                             </p>
@@ -234,11 +265,24 @@ export default function DocumentTable({
                             <CheckCircle className="w-3 h-3 text-emerald-600" />
                             Disetujui
                           </span>
+                        ) : doc.status === "REJECTED" ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                            Ditolak
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
                             <Clock className="w-3 h-3 text-amber-600" />
-                            Menunggu
+                            {doc.status === "IN_REVIEW" ? "Proses Approval" : "Menunggu"}
                           </span>
+                        )}
+                        {doc.approvalSteps && doc.approvalSteps.length > 0 && (
+                          <div className="text-[10px] text-gray-500 mt-1">
+                            {(() => {
+                              const pending = doc.approvalSteps.find((s) => s.status === "PENDING");
+                              if (!pending) return `Selesai (${doc.approvalSteps.length} tahap)`;
+                              return `Tahap ${pending.stepOrder}/${doc.approvalSteps.length}: ${pending.stepName}`;
+                            })()}
+                          </div>
                         )}
                         {doc.approver && (
                           <span className="text-[10px] text-gray-400 block mt-0.5">
@@ -314,17 +358,61 @@ export default function DocumentTable({
                             </button>
                           )}
 
-                          {/* Superadmin: Approve Dokumen */}
-                          {isSuperadmin && doc.status === "SUBMITTED" && (
-                            <button
-                              onClick={() => handleApprove(doc.id)}
-                              disabled={actionLoadingId === doc.id}
-                              className="px-2.5 py-1 text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm transition-all"
-                              title="Setujui Dokumen (Approve Yayasan)"
-                            >
-                              Approve
-                            </button>
-                          )}
+                          {/* Kepala Bidang / Kepala Unit / Superadmin: Ajukan ke Alur Approval Yayasan */}
+                          {doc.scope !== "INTERNAL_UNIT" &&
+                            doc.status === "SUBMITTED" &&
+                            (!doc.approvalSteps || doc.approvalSteps.length === 0) &&
+                            (user.role === "KEPALA_BIDANG" ||
+                              user.role === "KEPALA_UNIT" ||
+                              isSuperadmin) && (
+                              <button
+                                onClick={() => handleSubmitApproval(doc.id)}
+                                disabled={actionLoadingId === doc.id}
+                                className="px-2.5 py-1 text-[11px] font-semibold text-white bg-[#005929] hover:bg-[#00834A] rounded-lg shadow-sm transition-all"
+                                title="Ajukan Persetujuan Berjenjang ke Yayasan"
+                              >
+                                Ajukan Approval
+                              </button>
+                            )}
+
+                          {/* Tombol Approve/Reject sesuai tahap aktif atau Superadmin */}
+                          {(() => {
+                            const pendingStep = doc.approvalSteps?.find(
+                              (s) => s.status === "PENDING"
+                            );
+                            const canApproveStep =
+                              pendingStep &&
+                              (isSuperadmin ||
+                                (pendingStep.approverRole === user.role &&
+                                  (!pendingStep.approverSubRole ||
+                                    pendingStep.approverSubRole === user.subRole)));
+                            const canLegacyApprove =
+                              !pendingStep &&
+                              doc.status === "SUBMITTED" &&
+                              (isSuperadmin || isYayasan);
+
+                            if (!canApproveStep && !canLegacyApprove) return null;
+                            return (
+                              <>
+                                <button
+                                  onClick={() => handleApprove(doc.id, "APPROVE")}
+                                  disabled={actionLoadingId === doc.id}
+                                  className="px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-all"
+                                  title="Setujui Dokumen"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  onClick={() => handleApprove(doc.id, "REJECT")}
+                                  disabled={actionLoadingId === doc.id}
+                                  className="px-2 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-all"
+                                  title="Tolak Dokumen"
+                                >
+                                  Tolak
+                                </button>
+                              </>
+                            );
+                          })()}
                         </div>
                       </td>
                     </tr>

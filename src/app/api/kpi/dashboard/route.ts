@@ -12,6 +12,12 @@ export async function GET(req: Request) {
   }
 
   const user = session.user as SessionUser;
+  if (user.role === "STAFF_TU") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Staff TU Unit tidak memiliki akses ke modul KPI." },
+      { status: 403 }
+    );
+  }
   const { searchParams } = new URL(req.url);
   const requestedPeriodId = searchParams.get("periodId") || "";
   const quarter = searchParams.get("quarter") ? Number(searchParams.get("quarter")) : 1;

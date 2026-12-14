@@ -29,31 +29,32 @@ export default function Sidebar({ user }: SidebarProps) {
 
   const isSuperadmin = user.role === "SUPERADMIN";
   const isYayasan = user.role === "YAYASAN";
+  const isStaffTu = user.role === "STAFF_TU";
 
   const kpiNavigation = [
     {
       name: "Executive Dashboard",
       href: "/dashboard/kpi",
       icon: BarChart3,
-      show: true,
+      show: !isStaffTu,
     },
     {
       name: "Monitoring KPI",
       href: "/dashboard/kpi/monitoring",
       icon: Activity,
-      show: true,
+      show: !isStaffTu,
     },
     {
       name: "Evaluasi Kinerja",
       href: "/dashboard/kpi/evaluation",
       icon: ClipboardCheck,
-      show: true,
+      show: !isStaffTu,
     },
     {
       name: "Program Kerja",
       href: "/dashboard/kpi/programs",
       icon: Briefcase,
-      show: true,
+      show: !isStaffTu,
     },
     {
       name: "Master Data KPI",
@@ -65,7 +66,7 @@ export default function Sidebar({ user }: SidebarProps) {
       name: "Laporan KPI",
       href: "/dashboard/kpi/reports",
       icon: FileSpreadsheet,
-      show: true,
+      show: !isStaffTu,
     },
     {
       name: "Struktur & Periode",

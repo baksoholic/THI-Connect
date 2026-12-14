@@ -18,6 +18,7 @@ import {
   FolderSync,
 } from "lucide-react";
 import HrmsIntegrationSection from "@/components/HrmsIntegrationSection";
+import ApprovalFlowSettingsSection from "@/components/ApprovalFlowSettingsSection";
 import { SessionUser } from "@/types";
 
 export default function SettingsPage() {
@@ -583,6 +584,9 @@ export default function SettingsPage() {
         exportApiUrl={hrmsExportApiUrl}
         isConfigured={isHrmsConfigured}
       />
+
+      {/* SECTION 5: ALUR PERSETUJUAN BERJENJANG */}
+      <ApprovalFlowSettingsSection />
 
       {/* Bottom Save Bar */}
       <div className="flex justify-end pt-2">

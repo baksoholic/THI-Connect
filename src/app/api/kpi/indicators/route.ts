@@ -11,6 +11,12 @@ export async function GET(req: Request) {
   }
 
   const user = session.user as SessionUser;
+  if (user.role === "STAFF_TU") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Staff TU Unit tidak memiliki akses ke modul KPI." },
+      { status: 403 }
+    );
+  }
   const { searchParams } = new URL(req.url);
   const periodId = searchParams.get("periodId") || "";
   const bidangId = searchParams.get("bidangId") || "";
@@ -96,6 +102,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
   }
   const user = session.user as SessionUser;
+  if (user.role === "STAFF_TU") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Staff TU Unit tidak memiliki akses ke modul KPI." },
+      { status: 403 }
+    );
+  }
 
   if (!["SUPERADMIN", "KEPALA_BIDANG", "KEPALA_UNIT"].includes(user.role)) {
     return NextResponse.json(
@@ -311,6 +323,12 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
   }
   const user = session.user as SessionUser;
+  if (user.role === "STAFF_TU") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Staff TU Unit tidak memiliki akses ke modul KPI." },
+      { status: 403 }
+    );
+  }
   if (!["SUPERADMIN", "KEPALA_BIDANG", "KEPALA_UNIT"].includes(user.role)) {
     return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
   }
@@ -361,6 +379,12 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
   }
   const user = session.user as SessionUser;
+  if (user.role === "STAFF_TU") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Staff TU Unit tidak memiliki akses ke modul KPI." },
+      { status: 403 }
+    );
+  }
   if (user.role !== "SUPERADMIN") {
     return NextResponse.json({ message: "Hanya Superadmin yang dapat menghapus KPI." }, { status: 403 });
   }

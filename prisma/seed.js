@@ -4,14 +4,15 @@ const bcrypt = require('bcryptjs');
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding database YPI Tunas Harapan Ilahi (Persuratan & KPI Tracking)...');
+  console.log('Seeding database THI CONNECT (Persuratan, Approval Berjenjang & KPI Tracking)...');
 
-  // 1. 6 Roles (RBAC)
+  // 1. Roles (RBAC)
   const roles = [
-    { name: 'SUPERADMIN', description: 'Pengelola penuh sistem, hak akses user, master KPI, dan persetujuan akhir' },
-    { name: 'YAYASAN', description: 'Pengurus Yayasan / BPH - Akses Executive Dashboard, Arsip Global, & Laporan' },
-    { name: 'KEPALA_BIDANG', description: 'Pimpinan Bidang Yayasan - Kelola KPI bidang, realisasi, & evaluasi' },
-    { name: 'KEPALA_UNIT', description: 'Pimpinan Unit Sekolah - Kelola KPI unit, realisasi, & evaluasi' },
+    { name: 'SUPERADMIN', description: 'Super Admin - Akses penuh seluruh fitur, setting, pengguna, master KPI & input KPI' },
+    { name: 'YAYASAN', description: 'Pengurus Yayasan (Ketua, Bendahara, Sekretaris) - Akses semua dokumen, approval, & lihat KPI' },
+    { name: 'KEPALA_BIDANG', description: 'Kepala Bidang (Pendidikan, Keuangan, Sarpras, Bisnis) - Dokumen izin, KPI bidang & ajukan approval' },
+    { name: 'KEPALA_UNIT', description: 'Kepala Unit Sekolah - Dokumen izin & KPI unit sendiri' },
+    { name: 'STAFF_TU', description: 'Staff TU Unit - Kelola dokumen internal unit (penomoran terpisah), tanpa akses KPI' },
     { name: 'PIC_KPI', description: 'Penanggung jawab input realisasi indikator KPI' },
     { name: 'REVIEWER', description: 'Satgas Monev / Tim Monitoring - Review dan verifikasi realisasi KPI' },
   ];
@@ -26,7 +27,7 @@ async function main() {
     roleMap[r.name] = role.id;
   }
 
-  // 2. Struktur Organisasi Yayasan, Bidang, Satgas & 10 Unit Sekolah (Section C)
+  // 2. Struktur Organisasi Yayasan, 4 Bidang, Satgas & 8 Unit Sekolah
   const yayasanRoot = await prisma.unit.upsert({
     where: { code: 'YAYASAN' },
     update: { name: 'Pengurus Yayasan / BPH YPI THI', category: 'YAYASAN' },
@@ -34,23 +35,21 @@ async function main() {
   });
 
   const unitsData = [
-    // Bidang & Satgas
+    // 4 Bidang + Satgas
     { code: 'BID_PENDIDIKAN', name: 'Bidang Pendidikan', category: 'BIDANG', parentId: yayasanRoot.id },
-    { code: 'BID_SDM', name: 'Bidang SDM & Kerumahtanggaan', category: 'BIDANG', parentId: yayasanRoot.id },
     { code: 'BID_KEUANGAN', name: 'Bidang Keuangan', category: 'BIDANG', parentId: yayasanRoot.id },
-    { code: 'BID_SARPRAS', name: 'Bidang Sarana dan Prasarana', category: 'BIDANG', parentId: yayasanRoot.id },
+    { code: 'BID_SARPRAS', name: 'Bidang Sarana & Prasarana', category: 'BIDANG', parentId: yayasanRoot.id },
+    { code: 'BID_BISNIS', name: 'Bidang Bisnis', category: 'BIDANG', parentId: yayasanRoot.id },
     { code: 'SATGAS_MONEV', name: 'Satgas Monitoring, Evaluasi & Mutu', category: 'SATGAS', parentId: yayasanRoot.id },
-    // 10 Unit Sekolah
-    { code: 'TKIT_CIPONDOH', name: 'TKIT THI Cipondoh', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'SDIT_CIPONDOH', name: 'SDIT THI Cipondoh', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'SMPIT_CIPONDOH', name: 'SMPIT THI Cipondoh', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'SMAIT_CIPONDOH', name: 'SMAIT THI Cipondoh', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'SMPI_DI_SERANG', name: 'SMPI Darul Ishlah Serang', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'MA_DI_SERANG', name: 'MA Darul Ishlah Serang', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'SDIT_MOTHI_SEPATAN', name: 'SDIT MOTHI Sepatan', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'SMPIT_HATHI_SEPATAN', name: 'SMPIT HATHI Sepatan', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'SDIT_BAITHI_BUARAN', name: 'SDIT BAITHI Buaran', category: 'UNIT', parentId: yayasanRoot.id },
-    { code: 'RA_HK_CIPONDOH', name: 'RA Husnul Khotimah Cipondoh', category: 'UNIT', parentId: yayasanRoot.id },
+    // 8 Unit Sekolah
+    { code: 'TKIT_THI', name: 'TKIT THI', category: 'UNIT', parentId: yayasanRoot.id },
+    { code: 'SDIT_THI', name: 'SDIT THI', category: 'UNIT', parentId: yayasanRoot.id },
+    { code: 'SMPIT_THI', name: 'SMPIT THI', category: 'UNIT', parentId: yayasanRoot.id },
+    { code: 'SMAIT_THI', name: 'SMAIT THI', category: 'UNIT', parentId: yayasanRoot.id },
+    { code: 'RA_HK', name: 'RA Husnul Khotimah', category: 'UNIT', parentId: yayasanRoot.id },
+    { code: 'SDIT_MOTHI', name: 'SDIT MOTHI', category: 'UNIT', parentId: yayasanRoot.id },
+    { code: 'SMPIT_HATHI', name: 'SMPIT HATHI', category: 'UNIT', parentId: yayasanRoot.id },
+    { code: 'SDIT_BAITHI', name: 'SDIT BAITHI', category: 'UNIT', parentId: yayasanRoot.id },
   ];
 
   const unitMap = { YAYASAN: yayasanRoot.id };
@@ -63,40 +62,77 @@ async function main() {
     unitMap[u.code] = unit.id;
   }
 
-  // 3. Demo Users
+  // 3. Default Superadmin & Akun Pengurus Yayasan / Unit
+  const defaultSuperAdminHash = await bcrypt.hash('J4ngan lupa', 10);
   const passwordHash = await bcrypt.hash('Password123!', 10);
 
-  const demoUsers = [
-    {
-      name: 'Administrator Yayasan',
-      email: 'superadmin@tunasharapanilahi.sch.id',
-      passwordHash,
+  const primaryAdmin = await prisma.user.upsert({
+    where: { email: 'ypitunasharapanilahi@gmail.com' },
+    update: {
       roleId: roleMap['SUPERADMIN'],
       unitId: unitMap['YAYASAN'],
       isEmailVerified: true,
+      isActive: true,
     },
+    create: {
+      name: 'Super Admin YPI THI',
+      email: 'ypitunasharapanilahi@gmail.com',
+      passwordHash: defaultSuperAdminHash,
+      roleId: roleMap['SUPERADMIN'],
+      unitId: unitMap['YAYASAN'],
+      isEmailVerified: true,
+      isActive: true,
+      mustChangePassword: true,
+    },
+  });
+
+  const demoUsers = [
     {
-      name: 'Pengurus Yayasan / BPH',
-      email: 'yayasan@tunasharapanilahi.sch.id',
+      name: 'Ketua Yayasan YPI THI',
+      email: 'ketua.yayasan@tunasharapanilahi.sch.id',
       passwordHash,
       roleId: roleMap['YAYASAN'],
       unitId: unitMap['YAYASAN'],
+      subRole: 'KETUA',
+      position: 'Ketua Yayasan',
       isEmailVerified: true,
     },
     {
-      name: 'Ahmad Zaki, S.Pd (Kepala SDIT Cipondoh)',
+      name: 'Bendahara Yayasan YPI THI',
+      email: 'bendahara.yayasan@tunasharapanilahi.sch.id',
+      passwordHash,
+      roleId: roleMap['YAYASAN'],
+      unitId: unitMap['YAYASAN'],
+      subRole: 'BENDAHARA',
+      position: 'Bendahara Yayasan',
+      isEmailVerified: true,
+    },
+    {
+      name: 'Sekretaris Yayasan YPI THI',
+      email: 'sekretaris.yayasan@tunasharapanilahi.sch.id',
+      passwordHash,
+      roleId: roleMap['YAYASAN'],
+      unitId: unitMap['YAYASAN'],
+      subRole: 'SEKRETARIS',
+      position: 'Sekretaris Yayasan',
+      isEmailVerified: true,
+    },
+    {
+      name: 'Ahmad Zaki, S.Pd (Kepala SDIT THI)',
       email: 'kepala.sd@tunasharapanilahi.sch.id',
       passwordHash,
       roleId: roleMap['KEPALA_UNIT'],
-      unitId: unitMap['SDIT_CIPONDOH'],
+      unitId: unitMap['SDIT_THI'],
+      position: 'Kepala Unit SDIT THI',
       isEmailVerified: true,
     },
     {
-      name: 'Drs. H. Mulyadi, M.Pd (Kepala SMPIT Cipondoh)',
-      email: 'kepala.smp@tunasharapanilahi.sch.id',
+      name: 'Staff TU SDIT THI',
+      email: 'tu.sd@tunasharapanilahi.sch.id',
       passwordHash,
-      roleId: roleMap['KEPALA_UNIT'],
-      unitId: unitMap['SMPIT_CIPONDOH'],
+      roleId: roleMap['STAFF_TU'],
+      unitId: unitMap['SDIT_THI'],
+      position: 'Staff Tata Usaha SDIT THI',
       isEmailVerified: true,
     },
     {
@@ -105,6 +141,7 @@ async function main() {
       passwordHash,
       roleId: roleMap['KEPALA_BIDANG'],
       unitId: unitMap['BID_KEUANGAN'],
+      position: 'Kepala Bidang Keuangan',
       isEmailVerified: true,
     },
     {
@@ -113,43 +150,52 @@ async function main() {
       passwordHash,
       roleId: roleMap['KEPALA_BIDANG'],
       unitId: unitMap['BID_PENDIDIKAN'],
-      isEmailVerified: true,
-    },
-    {
-      name: 'Tim Satgas Monev & Mutu',
-      email: 'monev@tunasharapanilahi.sch.id',
-      passwordHash,
-      roleId: roleMap['REVIEWER'],
-      unitId: unitMap['SATGAS_MONEV'],
-      isEmailVerified: true,
-    },
-    {
-      name: 'Staf PIC KPI SDIT',
-      email: 'pic.sd@tunasharapanilahi.sch.id',
-      passwordHash,
-      roleId: roleMap['PIC_KPI'],
-      unitId: unitMap['SDIT_CIPONDOH'],
+      position: 'Kepala Bidang Pendidikan',
       isEmailVerified: true,
     },
   ];
 
-  const userMap = {};
+  const userMap = { 'ypitunasharapanilahi@gmail.com': primaryAdmin.id };
   for (const u of demoUsers) {
     const created = await prisma.user.upsert({
       where: { email: u.email },
       update: {
         name: u.name,
-        passwordHash: u.passwordHash,
         roleId: u.roleId,
         unitId: u.unitId,
-        isEmailVerified: u.isEmailVerified,
+        subRole: u.subRole || null,
+        position: u.position || null,
+        isEmailVerified: true,
       },
       create: u,
     });
     userMap[u.email] = created.id;
   }
 
-  // 4. Periode Penilaian Tahun Pelajaran 2026/2027 (Juli 2026 - Juni 2027)
+  // 4. Default Alur Persetujuan Berjenjang (Approval Flow)
+  const defaultFlows = [
+    { documentCategory: 'PROPOSAL', stepOrder: 1, stepName: 'Verifikasi Kepala Bidang', approverRole: 'KEPALA_BIDANG', approverSubRole: null },
+    { documentCategory: 'PROPOSAL', stepOrder: 2, stepName: 'Persetujuan Sekretaris Yayasan', approverRole: 'YAYASAN', approverSubRole: 'SEKRETARIS' },
+    { documentCategory: 'PROPOSAL', stepOrder: 3, stepName: 'Approval Ketua Yayasan', approverRole: 'YAYASAN', approverSubRole: 'KETUA' },
+    { documentCategory: 'LAPORAN_KEUANGAN', stepOrder: 1, stepName: 'Verifikasi Kabid Keuangan', approverRole: 'KEPALA_BIDANG', approverSubRole: null },
+    { documentCategory: 'LAPORAN_KEUANGAN', stepOrder: 2, stepName: 'Approval Bendahara Yayasan', approverRole: 'YAYASAN', approverSubRole: 'BENDAHARA' },
+    { documentCategory: 'SURAT_MASUK', stepOrder: 1, stepName: 'Persetujuan Sekretaris Yayasan', approverRole: 'YAYASAN', approverSubRole: 'SEKRETARIS' },
+  ];
+
+  for (const f of defaultFlows) {
+    await prisma.approvalFlow.upsert({
+      where: {
+        documentCategory_stepOrder: {
+          documentCategory: f.documentCategory,
+          stepOrder: f.stepOrder,
+        },
+      },
+      update: {},
+      create: f,
+    });
+  }
+
+  // 5. Periode Penilaian Tahun Pelajaran 2026/2027 (Juli 2026 - Juni 2027)
   const period2627 = await prisma.academicPeriod.upsert({
     where: { name: '2026/2027' },
     update: { isActive: true },
@@ -162,7 +208,7 @@ async function main() {
     },
   });
 
-  // 5. Delapan Perspektif Strategis (Section G)
+  // 6. Delapan Perspektif Strategis
   const perspectives = [
     { code: 'LEADERSHIP', name: 'Leadership', description: 'Kepemimpinan transformasional, tata kelola, dan budaya mutu', sortOrder: 1 },
     { code: 'LEARNING', name: 'Learning', description: 'Kualitas pembelajaran, kurikulum, dan prestasi akademik siswa', sortOrder: 2 },
@@ -184,7 +230,7 @@ async function main() {
     perspMap[p.code] = created.id;
   }
 
-  // 6. Kategori KPI
+  // 7. Kategori KPI
   const categories = [
     { name: 'Akademik & Kurikulum', description: 'Indikator mutu pembelajaran dan hasil belajar' },
     { name: 'Keagamaan & Tahfidz', description: 'Program Al-Quran dan pembentukan karakter islami' },
@@ -204,7 +250,7 @@ async function main() {
     catMap[c.name] = created.id;
   }
 
-  // 7. Sample Indikator KPI untuk Tahun Pelajaran 2026/2027 (Total bobot proporsional & realistis)
+  // 8. Sample KPI Indicators
   const sampleIndicators = [
     {
       code: 'KPI-EDU-01',
@@ -214,42 +260,17 @@ async function main() {
       perspectiveId: perspMap['QURAN_CHARACTER'],
       categoryId: catMap['Keagamaan & Tahfidz'],
       bidangId: unitMap['BID_PENDIDIKAN'],
-      unitId: unitMap['SDIT_CIPONDOH'],
-      picId: userMap['pic.sd@tunasharapanilahi.sch.id'],
+      unitId: unitMap['SDIT_THI'],
+      picId: userMap['kepala.sd@tunasharapanilahi.sch.id'],
       measurementUnit: '%',
       annualTarget: 90,
       q1Target: 80,
       q2Target: 85,
       q3Target: 88,
       q4Target: 90,
-      weight: 25,
+      weight: 30,
       indicatorType: 'HIGHER_IS_BETTER',
       direction: 'POSITIVE',
-      calculationMethod: '(Jumlah siswa tuntas tahfidz / Total siswa) x 100%',
-      dataSource: 'Buku Mutabaah Tahfidz Unit',
-      strategicLevel: 'ATP_UNIT',
-    },
-    {
-      code: 'KPI-EDU-02',
-      name: 'Rata-rata Nilai Asesmen Literasi & Numerasi Unit',
-      description: 'Skor rata-rata asesmen standar mutu pembelajaran tingkat unit',
-      periodId: period2627.id,
-      perspectiveId: perspMap['LEARNING'],
-      categoryId: catMap['Akademik & Kurikulum'],
-      bidangId: unitMap['BID_PENDIDIKAN'],
-      unitId: unitMap['SMPIT_CIPONDOH'],
-      picId: userMap['kepala.smp@tunasharapanilahi.sch.id'],
-      measurementUnit: 'Skor',
-      annualTarget: 85,
-      q1Target: 78,
-      q2Target: 80,
-      q3Target: 83,
-      q4Target: 85,
-      weight: 20,
-      indicatorType: 'HIGHER_IS_BETTER',
-      direction: 'POSITIVE',
-      calculationMethod: 'Rata-rata nilai evaluasi tengah & akhir semester',
-      dataSource: 'Sistem Informasi Akademik',
       strategicLevel: 'ATP_UNIT',
     },
     {
@@ -268,35 +289,10 @@ async function main() {
       q2Target: 2,
       q3Target: 1,
       q4Target: 1,
-      weight: 20,
+      weight: 40,
       indicatorType: 'LOWER_IS_BETTER',
       direction: 'NEGATIVE',
-      calculationMethod: 'Total hari keterlambatan rata-rata per triwulan',
-      dataSource: 'Rekap Sistem Keuangan & Persuratan',
       strategicLevel: 'ATP_BIDANG',
-    },
-    {
-      code: 'KPI-SDM-01',
-      name: 'Tingkat Kehadiran & Kedisiplinan Guru/Pegawai',
-      description: 'Persentase kehadiran tepat waktu guru dan tenaga kependidikan',
-      periodId: period2627.id,
-      perspectiveId: perspMap['HUMAN_CAPITAL'],
-      categoryId: catMap['SDM & Pengembangan Guru'],
-      bidangId: unitMap['BID_SDM'],
-      unitId: unitMap['SDIT_CIPONDOH'],
-      picId: userMap['kepala.sd@tunasharapanilahi.sch.id'],
-      measurementUnit: '%',
-      annualTarget: 96,
-      q1Target: 95,
-      q2Target: 95,
-      q3Target: 96,
-      q4Target: 96,
-      weight: 15,
-      indicatorType: 'HIGHER_IS_BETTER',
-      direction: 'POSITIVE',
-      calculationMethod: '(Hari hadir tepat waktu / Total hari kerja) x 100%',
-      dataSource: 'Aplikasi HRIS (guru-manager-pro)',
-      strategicLevel: 'ETBSC',
     },
     {
       code: 'KPI-DIG-01',
@@ -305,122 +301,31 @@ async function main() {
       periodId: period2627.id,
       perspectiveId: perspMap['DIGITAL'],
       categoryId: catMap['Tata Kelola & Mutu'],
-      bidangId: unitMap['SATGAS_MONEV'],
+      bidangId: unitMap['BID_PENDIDIKAN'],
       unitId: unitMap['YAYASAN'],
-      picId: userMap['monev@tunasharapanilahi.sch.id'],
+      picId: userMap['ypitunasharapanilahi@gmail.com'],
       measurementUnit: 'Tahap',
       annualTarget: 4,
       q1Target: 1,
       q2Target: 2,
       q3Target: 3,
       q4Target: 4,
-      weight: 10,
+      weight: 30,
       indicatorType: 'MILESTONE',
       direction: 'POSITIVE',
-      calculationMethod: 'Jumlah milestone selesai dari 4 tahap',
-      dataSource: 'THI-Connect & Google Drive Yayasan',
       strategicLevel: 'STA',
-    },
-    {
-      code: 'KPI-GRW-01',
-      name: 'Pencapaian Target PPDB Tahun Pelajaran Baru',
-      description: 'Persentase pemenuhan kuota siswa baru di seluruh unit sekolah',
-      periodId: period2627.id,
-      perspectiveId: perspMap['GROWTH'],
-      categoryId: catMap['PPDB & Kemitraan'],
-      bidangId: unitMap['BID_PENDIDIKAN'],
-      unitId: unitMap['TKIT_CIPONDOH'],
-      picId: userMap['kabid.pendidikan@tunasharapanilahi.sch.id'],
-      measurementUnit: '%',
-      annualTarget: 100,
-      q1Target: 40,
-      q2Target: 65,
-      q3Target: 85,
-      q4Target: 100,
-      weight: 10,
-      indicatorType: 'HIGHER_IS_BETTER',
-      direction: 'POSITIVE',
-      calculationMethod: '(Jumlah pendaftar daftar ulang / Kuota target) x 100%',
-      dataSource: 'Panitia PPDB Yayasan',
-      strategicLevel: 'ROADMAP_2035',
     },
   ];
 
-  const kpiMap = {};
   for (const ind of sampleIndicators) {
-    const created = await prisma.kpiIndicator.upsert({
+    await prisma.kpiIndicator.upsert({
       where: { code_periodId: { code: ind.code, periodId: ind.periodId } },
       update: ind,
       create: ind,
     });
-    kpiMap[ind.code] = created;
   }
 
-  // 8. Sample Realisasi Triwulan 1 (Q1) agar Dashboard Eksekutif langsung menampilkan grafik & skor aktual
-  const q1Samples = [
-    { code: 'KPI-EDU-01', val: 82, pct: 102.5, score: 25, color: 'GREEN', wf: 'APPROVED', note: 'Target tahfidz Q1 terlampaui di kelas 4-6.' },
-    { code: 'KPI-EDU-02', val: 76, pct: 97.44, score: 19.49, color: 'GREEN', wf: 'REVIEWED', note: 'Asesmen diagnostik awal semester berjalan baik.' },
-    { code: 'KPI-KEU-01', val: 2, pct: 100, score: 20, color: 'GREEN', wf: 'APPROVED', note: 'Seluruh laporan keuangan masuk tepat waktu.' },
-    { code: 'KPI-SDM-01', val: 88, pct: 92.63, score: 13.89, color: 'YELLOW', wf: 'SUBMITTED', note: 'Ada beberapa keterlambatan di awal tahun ajaran.' },
-    { code: 'KPI-DIG-01', val: 1, pct: 100, score: 10, color: 'GREEN', wf: 'APPROVED', note: 'Tahap 1 integrasi THI-Connect & HRIS selesai.' },
-    { code: 'KPI-GRW-01', val: 25, pct: 62.5, score: 6.25, color: 'RED', wf: 'DRAFT', note: 'Promosi PPDB gelombang dini perlu ditingkatkan.' },
-  ];
-
-  for (const s of q1Samples) {
-    const ind = kpiMap[s.code];
-    if (!ind) continue;
-    await prisma.kpiRealization.upsert({
-      where: {
-        indicatorId_periodId_quarter: {
-          indicatorId: ind.id,
-          periodId: period2627.id,
-          quarter: 1,
-        },
-      },
-      update: {},
-      create: {
-        indicatorId: ind.id,
-        periodId: period2627.id,
-        quarter: 1,
-        targetValue: ind.q1Target,
-        realizationValue: s.val,
-        achievementPct: s.pct,
-        weightedScore: s.score,
-        statusColor: s.color,
-        workflowStatus: s.wf,
-        achievementNote: s.note,
-        submittedById: ind.picId,
-        submittedAt: new Date(),
-      },
-    });
-  }
-
-  // 9. Sample Program Kerja
-  const existingProg = await prisma.workProgram.findFirst({
-    where: { name: 'Program Akselerasi Tahfidz & Munaqosyah', periodId: period2627.id },
-  });
-  if (!existingProg && kpiMap['KPI-EDU-01']) {
-    await prisma.workProgram.create({
-      data: {
-        name: 'Program Akselerasi Tahfidz & Munaqosyah',
-        objective: 'Meningkatkan capaian hafalan Al-Quran siswa minimal 1 juz per tahun',
-        successIndicator: '90% siswa lulus munaqosyah sesuai target jenjang',
-        target: '90% Ketuntasan',
-        timeline: 'Juli 2026 - Juni 2027',
-        budget: 25000000,
-        status: 'IN_PROGRESS',
-        realizationPct: 45,
-        unitId: unitMap['SDIT_CIPONDOH'],
-        periodId: period2627.id,
-        picId: userMap['kepala.sd@tunasharapanilahi.sch.id'],
-        kpis: {
-          create: [{ indicatorId: kpiMap['KPI-EDU-01'].id }],
-        },
-      },
-    });
-  }
-
-  console.log('Seeding selesai! 6 Role, 16 Struktur Organisasi, 8 Perspektif, Periode 2026/2027, 6 KPI, & Program Kerja siap.');
+  console.log('Seeding selesai! Default Superadmin: ypitunasharapanilahi@gmail.com');
 }
 
 main()

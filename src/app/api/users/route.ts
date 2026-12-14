@@ -31,6 +31,7 @@ export async function GET() {
         email: true,
         roleId: true,
         unitId: true,
+        subRole: true,
         isEmailVerified: true,
         isActive: true,
         source: true,
@@ -167,7 +168,7 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const { id, name, roleId, unitId, isActive, isEmailVerified, password } = await req.json();
+    const { id, name, roleId, unitId, subRole, isActive, isEmailVerified, password } = await req.json();
     if (!id) {
       return NextResponse.json({ message: "ID pengguna wajib diisi." }, { status: 400 });
     }
@@ -179,6 +180,7 @@ export async function PATCH(req: Request) {
       updateData.roleLocked = true; // Kunci role agar sinkronisasi HRMS berikutnya tidak menimpa
     }
     if (unitId !== undefined) updateData.unitId = unitId || null;
+    if (subRole !== undefined) updateData.subRole = subRole || null;
     if (typeof isActive === "boolean") updateData.isActive = isActive;
     if (typeof isEmailVerified === "boolean") updateData.isEmailVerified = isEmailVerified;
     if (typeof password === "string" && password.trim().length >= 6) {

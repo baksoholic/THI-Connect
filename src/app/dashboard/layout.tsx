@@ -18,6 +18,10 @@ export default async function DashboardLayout({
 
   const user = session.user as SessionUser;
 
+  if (user.mustChangePassword) {
+    redirect("/change-password");
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Navbar user={user} />

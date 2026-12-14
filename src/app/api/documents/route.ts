@@ -36,9 +36,15 @@ export async function GET(req: Request) {
     if (unitId) whereClause.unitId = unitId;
 
     // RBAC Data Isolation:
-    // SUPERADMIN dan YAYASAN bisa melihat semua dokumen.
-    // KEPALA_UNIT dan KEPALA_BIDANG hanya bisa melihat dokumen unggahan sendiri ATAU yang ditugaskan kepada mereka.
-    if (user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG") {
+    // - SUPERADMIN & YAYASAN: melihat seluruh dokumen YAYASAN (dan Superadmin melihat semua).
+    // - STAFF_TU: hanya mengelola dokumen INTERNAL_UNIT milik unitnya sendiri.
+    // - KEPALA_UNIT & KEPALA_BIDANG: dokumen unggahan sendiri, yang di-assign, atau menunggu approval mereka.
+    if (user.role === "STAFF_TU") {
+      whereClause.AND = [
+        { scope: "INTERNAL_UNIT" },
+        ...(user.unitId ? [{ unitId: user.unitId }] : [{ uploaderId: user.id }]),
+      ];
+    } else if (user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG") {
       whereClause.AND = [
         {
           OR: [
@@ -48,9 +54,14 @@ export async function GET(req: Request) {
                 some: { userId: user.id },
               },
             },
+            ...(user.role === "KEPALA_BIDANG"
+              ? [{ approvalSteps: { some: { approverRole: "KEPALA_BIDANG" } } }]
+              : []),
           ],
         },
       ];
+    } else if (user.role === "YAYASAN") {
+      whereClause.scope = "YAYASAN";
     }
 
     const documents = await prisma.document.findMany({
@@ -62,6 +73,12 @@ export async function GET(req: Request) {
         accesses: {
           include: {
             user: { select: { id: true, name: true, email: true } },
+          },
+        },
+        approvalSteps: {
+          orderBy: { stepOrder: "asc" },
+          include: {
+            approver: { select: { id: true, name: true } },
           },
         },
       },
@@ -121,11 +138,19 @@ export async function POST(req: Request) {
       unitCode = defaultUnit?.code || "THI";
     }
 
+    // Scope dokumen: STAFF_TU otomatis INTERNAL_UNIT dengan penomoran terpisah dari Yayasan
+    const requestedScope = formData.get("scope") as string | null;
+    const scope =
+      user.role === "STAFF_TU" || requestedScope === "INTERNAL_UNIT"
+        ? "INTERNAL_UNIT"
+        : "YAYASAN";
+
     // Auto-generate nomor surat/dokumen jika belum diisi manual
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    const numberPrefix = scope === "INTERNAL_UNIT" ? "INT" : "DOC";
     const documentNumber =
       rawDocNumber?.trim() ||
-      `DOC/${unitCode}/${dateStr}/${Math.floor(1000 + Math.random() * 9000)}`;
+      `${numberPrefix}/${unitCode}/${dateStr}/${Math.floor(1000 + Math.random() * 9000)}`;
 
     // Pipa Penamaan Otomatis: [KODE-UNIT]-[YYYYMMDD]-[UNIX-TIMESTAMP]-[NAMA-ASLI]
     const { storedFilename } = generateStandardizedFilename(unitCode, file.name);
@@ -147,6 +172,7 @@ export async function POST(req: Request) {
         documentNumber,
         title,
         category,
+        scope,
         originalFilename: file.name,
         storedFilename,
         gdriveFileId: storageResult.fileId,
