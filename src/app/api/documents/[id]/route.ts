@@ -1,0 +1,91 @@
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { SessionUser } from "@/types";
+
+const ALLOWED_CATEGORIES = [
+  "SURAT_MASUK",
+  "SURAT_KELUAR",
+  "LAPORAN_BULANAN",
+  "LAPORAN_KEUANGAN",
+  "LAPORAN_KEGIATAN",
+  "PROPOSAL",
+  "LAINNYA",
+];
+
+const ALLOWED_SCOPES = ["YAYASAN", "INTERNAL_UNIT"];
+
+export async function PATCH(
+  req: Request,
+  { params }: { params: { id: string } }
+) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
+  }
+
+  const user = session.user as SessionUser;
+  if (user.role !== "SUPERADMIN") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Hanya Superadmin yang dapat mengubah tipe dokumen." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const { category, scope } = body;
+
+    if (!category || !ALLOWED_CATEGORIES.includes(category)) {
+      return NextResponse.json(
+        { message: "Tipe/kategori dokumen tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    if (scope && !ALLOWED_SCOPES.includes(scope)) {
+      return NextResponse.json(
+        { message: "Cakupan (scope) dokumen tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.document.findUnique({
+      where: { id: params.id },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ message: "Dokumen tidak ditemukan." }, { status: 404 });
+    }
+
+    const updated = await prisma.document.update({
+      where: { id: params.id },
+      data: {
+        category,
+        ...(scope ? { scope } : {}),
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        action: "UPDATE_DOCUMENT_TYPE",
+        entityType: "DOCUMENT",
+        entityId: updated.id,
+        details: `Superadmin mengubah tipe dokumen "${updated.title}" (${updated.documentNumber}) dari ${existing.category} menjadi ${category}`,
+      },
+    });
+
+    return NextResponse.json({
+      message: "Tipe dokumen berhasil diperbarui.",
+      data: updated,
+    });
+  } catch (error: any) {
+    console.error("Error PATCH document type:", error);
+    return NextResponse.json(
+      { message: "Gagal mengubah tipe dokumen.", error: error.message },
+      { status: 500 }
+    );
+  }
+}

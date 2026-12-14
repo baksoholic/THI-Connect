@@ -15,6 +15,7 @@ import {
   ArrowUpDown,
   X,
   XCircle,
+  Edit3,
 } from "lucide-react";
 import { DocumentItem, SessionUser } from "@/types";
 import AssignAccessModal from "./AssignAccessModal";
@@ -64,6 +65,11 @@ export default function DocumentTable({
 
   // Modal Detail Riwayat & Komentar Approval
   const [commentDetailDoc, setCommentDetailDoc] = useState<DocumentItem | null>(null);
+
+  // Modal Ubah Tipe Dokumen (Superadmin)
+  const [editingTypeDoc, setEditingTypeDoc] = useState<DocumentItem | null>(null);
+  const [newDocCategory, setNewDocCategory] = useState("");
+  const [newDocScope, setNewDocScope] = useState("YAYASAN");
 
   useEffect(() => {
     fetch("/api/kpi/organization")
@@ -183,6 +189,40 @@ export default function DocumentTable({
     } catch (err) {
       console.error(err);
       alert("Terjadi kesalahan.");
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // Handler: Buka Modal Ubah Tipe Dokumen (Superadmin)
+  const openEditTypeModal = (doc: DocumentItem) => {
+    setEditingTypeDoc(doc);
+    setNewDocCategory(doc.category);
+    setNewDocScope(doc.scope || "YAYASAN");
+  };
+
+  const submitEditDocumentType = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTypeDoc) return;
+    setActionLoadingId(editingTypeDoc.id);
+    try {
+      const res = await fetch(`/api/documents/${editingTypeDoc.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: newDocCategory,
+          scope: newDocScope,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "Gagal mengubah tipe dokumen.");
+      } else {
+        setEditingTypeDoc(null);
+        onRefresh();
+      }
+    } catch {
+      alert("Terjadi kesalahan saat mengubah tipe dokumen.");
     } finally {
       setActionLoadingId(null);
     }
@@ -467,15 +507,24 @@ export default function DocumentTable({
                             <Download className="w-4 h-4" />
                           </a>
 
-                          {/* Superadmin: Assign Akses ke Unit Lain */}
+                          {/* Superadmin: Assign Akses & Ubah Tipe Dokumen */}
                           {isSuperadmin && (
-                            <button
-                              onClick={() => setAssigningDoc(doc)}
-                              className="p-1.5 text-gray-600 hover:text-sky-700 hover:bg-sky-50 rounded-lg transition-colors"
-                              title="Tugaskan Akses Dokumen ke Kepala Unit/Bidang"
-                            >
-                              <UserPlus className="w-4 h-4" />
-                            </button>
+                            <>
+                              <button
+                                onClick={() => openEditTypeModal(doc)}
+                                className="p-1.5 text-gray-600 hover:text-[#005929] hover:bg-emerald-50 rounded-lg transition-colors"
+                                title="Ubah Tipe / Kategori Dokumen"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setAssigningDoc(doc)}
+                                className="p-1.5 text-gray-600 hover:text-sky-700 hover:bg-sky-50 rounded-lg transition-colors"
+                                title="Tugaskan Akses Dokumen ke Kepala Unit/Bidang"
+                              >
+                                <UserPlus className="w-4 h-4" />
+                              </button>
+                            </>
                           )}
 
                           {/* Kepala Bidang / Kepala Unit / Superadmin: Ajukan ke Alur Approval Yayasan */}
@@ -748,6 +797,84 @@ export default function DocumentTable({
                 Tutup
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Ubah Tipe Dokumen (Superadmin) */}
+      {editingTypeDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-md w-full overflow-hidden">
+            <div className="px-5 py-4 bg-[#005929] text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-[#D6AD50]" />
+                Ubah Tipe Dokumen
+              </h3>
+              <button
+                onClick={() => setEditingTypeDoc(null)}
+                className="p-1 rounded-lg hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={submitEditDocumentType} className="p-5 space-y-4 text-xs">
+              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
+                <p className="font-mono text-[10px] text-emerald-700 font-semibold">
+                  {editingTypeDoc.documentNumber}
+                </p>
+                <p className="font-semibold text-gray-900 mt-0.5">{editingTypeDoc.title}</p>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1.5">
+                  Tipe / Kategori Dokumen
+                </label>
+                <select
+                  value={newDocCategory}
+                  onChange={(e) => setNewDocCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                >
+                  <option value="SURAT_MASUK">Surat Masuk</option>
+                  <option value="SURAT_KELUAR">Surat Keluar</option>
+                  <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
+                  <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
+                  <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
+                  <option value="PROPOSAL">Proposal</option>
+                  <option value="LAINNYA">Lainnya</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1.5">
+                  Cakupan Dokumen (Scope)
+                </label>
+                <select
+                  value={newDocScope}
+                  onChange={(e) => setNewDocScope(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                >
+                  <option value="YAYASAN">Dokumen Yayasan</option>
+                  <option value="INTERNAL_UNIT">Internal Unit</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingTypeDoc(null)}
+                  className="px-4 py-2 font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionLoadingId === editingTypeDoc.id}
+                  className="px-4 py-2 font-bold text-white bg-[#005929] hover:bg-[#087A50] rounded-xl disabled:opacity-50"
+                >
+                  {actionLoadingId === editingTypeDoc.id ? "Menyimpan..." : "Simpan Tipe"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
