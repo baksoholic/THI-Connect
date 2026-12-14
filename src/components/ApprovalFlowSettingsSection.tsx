@@ -24,6 +24,7 @@ const CATEGORIES = [
 
 export default function ApprovalFlowSettingsSection() {
   const [flows, setFlows] = useState<ApprovalFlowItem[]>([]);
+  const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string }>>([]);
   const [documentCategory, setDocumentCategory] = useState("PROPOSAL");
   const [stepOrder, setStepOrder] = useState("1");
   const [stepName, setStepName] = useState("");
@@ -45,6 +46,12 @@ export default function ApprovalFlowSettingsSection() {
 
   useEffect(() => {
     fetchFlows();
+    fetch("/api/document-types")
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((res) => {
+        if (res.data?.length) setDocTypes(res.data);
+      })
+      .catch(() => {});
   }, []);
 
   const handleAdd = async (e: React.FormEvent) => {
@@ -103,11 +110,17 @@ export default function ApprovalFlowSettingsSection() {
             onChange={(e) => setDocumentCategory(e.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
           >
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c.replace(/_/g, " ")}
-              </option>
-            ))}
+            {docTypes.length > 0
+              ? docTypes.map((dt) => (
+                  <option key={dt.code} value={dt.code}>
+                    {dt.name}
+                  </option>
+                ))
+              : CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c.replace(/_/g, " ")}
+                  </option>
+                ))}
           </select>
         </div>
 

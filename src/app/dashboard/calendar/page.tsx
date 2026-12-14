@@ -15,11 +15,15 @@ import {
   Trash2,
   X,
   Search,
+  RefreshCw,
+  ExternalLink,
+  Globe,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
 interface AcademicEvent {
   id: string;
+  source?: string;
   title: string;
   description?: string | null;
   category: string;
@@ -125,6 +129,12 @@ export default function AcademicCalendarPage() {
     periodId: "",
   });
 
+  // Google Calendar Sync modal (Superadmin)
+  const [showGoogleModal, setShowGoogleModal] = useState(false);
+  const [googleCalendarUrl, setGoogleCalendarUrl] = useState("");
+  const [googleHolidayEnabled, setGoogleHolidayEnabled] = useState(true);
+  const [isSyncingGoogle, setIsSyncingGoogle] = useState(false);
+
   const fetchCalendar = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -149,7 +159,55 @@ export default function AcademicCalendarPage() {
 
   useEffect(() => {
     fetchCalendar();
+    fetch("/api/academic-calendar/google-sync")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (res) {
+          setGoogleCalendarUrl(res.googleCalendarUrl || "");
+          setGoogleHolidayEnabled(res.googleHolidayEnabled !== false);
+        }
+      })
+      .catch(() => {});
   }, [fetchCalendar]);
+
+  const handleSyncGoogle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSyncingGoogle(true);
+    try {
+      const res = await fetch("/api/academic-calendar/google-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          googleCalendarUrl,
+          googleHolidayEnabled,
+        }),
+      });
+      const json = await res.json();
+      alert(json.message || "Sinkronisasi selesai.");
+      if (res.ok) {
+        setShowGoogleModal(false);
+        fetchCalendar();
+      }
+    } catch {
+      alert("Gagal menghubungi server sinkronisasi Google Calendar.");
+    } finally {
+      setIsSyncingGoogle(false);
+    }
+  };
+
+  const buildGoogleCalendarAddUrl = (ev: AcademicEvent) => {
+    const start = new Date(ev.startDate).toISOString().slice(0, 10).replace(/-/g, "");
+    const endDateObj = new Date(ev.endDate);
+    endDateObj.setDate(endDateObj.getDate() + 1);
+    const end = endDateObj.toISOString().slice(0, 10).replace(/-/g, "");
+    const params = new URLSearchParams({
+      action: "TEMPLATE",
+      text: ev.title,
+      dates: `${start}/${end}`,
+      details: ev.description || "Agenda Kalender Akademik YPI Tunas Harapan Ilahi",
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  };
 
   if (!user) return null;
 
@@ -293,6 +351,17 @@ export default function AcademicCalendarPage() {
               Daftar Agenda
             </button>
           </div>
+
+          {user.role === "SUPERADMIN" && (
+            <button
+              type="button"
+              onClick={() => setShowGoogleModal(true)}
+              className="px-3.5 py-2 bg-white border border-[#E5E7EB] hover:border-[#005929] text-[#1F2937] hover:text-[#005929] text-xs font-semibold rounded-xl shadow-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Globe className="w-4 h-4 text-[#3B82F6]" />
+              Google Calendar &amp; Libur Nasional
+            </button>
+          )}
 
           {canManage && (
             <button
@@ -575,13 +644,25 @@ export default function AcademicCalendarPage() {
               </button>
             </div>
             <div className="p-5 space-y-3 text-xs">
-              <span
-                className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
-                  (CATEGORY_META[selectedEvent.category] || CATEGORY_META.LAINNYA).badge
-                }`}
-              >
-                {(CATEGORY_META[selectedEvent.category] || CATEGORY_META.LAINNYA).label}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    (CATEGORY_META[selectedEvent.category] || CATEGORY_META.LAINNYA).badge
+                  }`}
+                >
+                  {(CATEGORY_META[selectedEvent.category] || CATEGORY_META.LAINNYA).label}
+                </span>
+                {selectedEvent.source === "GOOGLE_HOLIDAY" && (
+                  <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                    Libur Nasional (Google)
+                  </span>
+                )}
+                {selectedEvent.source === "GOOGLE_CALENDAR" && (
+                  <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                    Google Calendar
+                  </span>
+                )}
+              </div>
               <h4 className="text-base font-extrabold text-[#1F2937]">{selectedEvent.title}</h4>
               <p className="text-[#6B7280]">
                 <strong>Tanggal:</strong>{" "}
@@ -606,6 +687,18 @@ export default function AcademicCalendarPage() {
                   {selectedEvent.description}
                 </div>
               )}
+
+              <div className="pt-2">
+                <a
+                  href={buildGoogleCalendarAddUrl(selectedEvent)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Tambahkan ke Google Calendar Saya
+                </a>
+              </div>
 
               {(user.role === "SUPERADMIN" ||
                 (canManage && selectedEvent.createdById === user.id)) && (
@@ -742,6 +835,79 @@ export default function AcademicCalendarPage() {
                   className="px-4 py-2 rounded-xl font-bold text-white bg-[#005929] hover:bg-[#087A50] disabled:opacity-50"
                 >
                   {isSaving ? "Menyimpan..." : "Simpan Agenda"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Integrasi Google Calendar & Libur Nasional (Superadmin) */}
+      {showGoogleModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-[#E5E7EB] max-w-lg w-full overflow-hidden">
+            <div className="px-5 py-4 bg-[#005929] text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <Globe className="w-4 h-4 text-[#D6AD50]" />
+                Integrasi Google Calendar &amp; Libur Nasional
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowGoogleModal(false)}
+                className="p-1 rounded-lg hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSyncGoogle} className="p-5 space-y-4 text-xs">
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#E8F4ED]/60 border border-[#005929]/20 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={googleHolidayEnabled}
+                  onChange={(e) => setGoogleHolidayEnabled(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <div>
+                  <span className="font-bold text-[#005929] block">
+                    Sinkronkan Kalender Libur Nasional Indonesia (Google)
+                  </span>
+                  <span className="text-[11px] text-[#6B7280]">
+                    Menarik jadwal hari libur nasional resmi Indonesia langsung dari Google Calendar (`id.indonesian#holiday`).
+                  </span>
+                </div>
+              </label>
+
+              <div>
+                <label className="block font-semibold text-[#1F2937] mb-1">
+                  Google Calendar ID atau URL iCal (.ics) Yayasan (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={googleCalendarUrl}
+                  onChange={(e) => setGoogleCalendarUrl(e.target.value)}
+                  placeholder="https://calendar.google.com/calendar/ical/.../basic.ics atau ID kalender"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] font-mono text-[11px]"
+                />
+                <p className="text-[10px] text-[#6B7280] mt-1 leading-relaxed">
+                  Buka Google Calendar &rarr; Setelan Kalender &rarr; Integrasikan Kalender &rarr; salin <strong>Alamat rahasia dalam format iCal</strong> atau <strong>ID Kalender</strong> (jika kalender bersifat publik).
+                </p>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-[#E5E7EB]">
+                <button
+                  type="button"
+                  onClick={() => setShowGoogleModal(false)}
+                  className="px-4 py-2 rounded-xl font-semibold text-[#6B7280] hover:bg-[#F5F7F6]"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSyncingGoogle}
+                  className="px-4 py-2 rounded-xl font-bold text-white bg-[#005929] hover:bg-[#087A50] flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGoogle ? "animate-spin" : ""}`} />
+                  {isSyncingGoogle ? "Menyinkronkan..." : "Simpan & Sinkronkan Sekarang"}
                 </button>
               </div>
             </form>

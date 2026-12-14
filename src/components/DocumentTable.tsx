@@ -70,11 +70,18 @@ export default function DocumentTable({
   const [editingTypeDoc, setEditingTypeDoc] = useState<DocumentItem | null>(null);
   const [newDocCategory, setNewDocCategory] = useState("");
   const [newDocScope, setNewDocScope] = useState("YAYASAN");
+  const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string }>>([]);
 
   useEffect(() => {
     fetch("/api/kpi/organization")
       .then((r) => (r.ok ? r.json() : { units: [] }))
       .then((res) => setOrgUnits(res.units || []))
+      .catch(() => {});
+    fetch("/api/document-types")
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((res) => {
+        if (res.data?.length) setDocTypes(res.data);
+      })
       .catch(() => {});
   }, []);
 
@@ -278,12 +285,22 @@ export default function DocumentTable({
               className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
             >
               <option value="">Semua Kategori</option>
-              <option value="SURAT_MASUK">Surat Masuk</option>
-              <option value="SURAT_KELUAR">Surat Keluar</option>
-              <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
-              <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
-              <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
-              <option value="PROPOSAL">Proposal</option>
+              {docTypes.length > 0 ? (
+                docTypes.map((dt) => (
+                  <option key={dt.code} value={dt.code}>
+                    {dt.name}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="SURAT_MASUK">Surat Masuk</option>
+                  <option value="SURAT_KELUAR">Surat Keluar</option>
+                  <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
+                  <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
+                  <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
+                  <option value="PROPOSAL">Proposal</option>
+                </>
+              )}
             </select>
 
             <select
@@ -834,13 +851,23 @@ export default function DocumentTable({
                   onChange={(e) => setNewDocCategory(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
                 >
-                  <option value="SURAT_MASUK">Surat Masuk</option>
-                  <option value="SURAT_KELUAR">Surat Keluar</option>
-                  <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
-                  <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
-                  <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
-                  <option value="PROPOSAL">Proposal</option>
-                  <option value="LAINNYA">Lainnya</option>
+                  {docTypes.length > 0 ? (
+                    docTypes.map((dt) => (
+                      <option key={dt.code} value={dt.code}>
+                        {dt.name}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="SURAT_MASUK">Surat Masuk</option>
+                      <option value="SURAT_KELUAR">Surat Keluar</option>
+                      <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
+                      <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
+                      <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
+                      <option value="PROPOSAL">Proposal</option>
+                      <option value="LAINNYA">Lainnya</option>
+                    </>
+                  )}
                 </select>
               </div>
 

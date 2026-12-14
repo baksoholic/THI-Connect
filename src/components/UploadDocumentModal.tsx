@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { X, UploadCloud, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 import { generateStandardizedFilename } from "@/lib/fileNaming";
 import { SessionUser } from "@/types";
@@ -22,8 +22,24 @@ export default function UploadDocumentModal({
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("SURAT_MASUK");
   const [documentNumber, setDocumentNumber] = useState("");
+  const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch("/api/document-types")
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((res) => {
+        if (res.data?.length) {
+          setDocTypes(res.data);
+          setCategory((prev) =>
+            res.data.some((t: any) => t.code === prev) ? prev : res.data[0].code
+          );
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -186,13 +202,25 @@ export default function UploadDocumentModal({
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
               >
-                <option value="SURAT_MASUK">Surat Masuk</option>
-                <option value="SURAT_KELUAR">Surat Keluar</option>
-                <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
-                <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
-                <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
-                <option value="PROPOSAL">Proposal</option>
-                <option value="LAINNYA">Lainnya</option>
+                {docTypes.length > 0 ? (
+                  docTypes.map((dt) => (
+                    <option key={dt.code} value={dt.code}>
+                      {dt.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="SURAT_MASUK">Surat Masuk</option>
+                    <option value="SURAT_KELUAR">Surat Keluar</option>
+                    <option value="APPROVAL">Approval / Pengajuan Persetujuan</option>
+                    <option value="NOTULENSI">Notulensi Rapat</option>
+                    <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
+                    <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
+                    <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
+                    <option value="PROPOSAL">Proposal</option>
+                    <option value="LAINNYA">Lainnya</option>
+                  </>
+                )}
               </select>
             </div>
 

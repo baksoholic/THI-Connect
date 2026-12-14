@@ -25,6 +25,7 @@ import {
   KeyRound,
   X,
   CalendarDays,
+  Tags,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
@@ -186,6 +187,12 @@ export default function Sidebar({
           name: "Pengguna",
           href: "/dashboard/users",
           icon: Users,
+          show: isSuperadmin,
+        },
+        {
+          name: "Kategori Surat",
+          href: "/dashboard/document-types",
+          icon: Tags,
           show: isSuperadmin,
         },
         {

@@ -37,7 +37,25 @@ export async function PATCH(
     const body = await req.json();
     const { category, scope } = body;
 
-    if (!category || !ALLOWED_CATEGORIES.includes(category)) {
+    if (!category || typeof category !== "string") {
+      return NextResponse.json(
+        { message: "Tipe/kategori dokumen tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const dbTypeCount = await prisma.documentType.count();
+    if (dbTypeCount > 0) {
+      const validType = await prisma.documentType.findFirst({
+        where: { code: category },
+      });
+      if (!validType) {
+        return NextResponse.json(
+          { message: "Tipe/kategori dokumen tidak ditemukan di Master Tipe Dokumen." },
+          { status: 400 }
+        );
+      }
+    } else if (!ALLOWED_CATEGORIES.includes(category)) {
       return NextResponse.json(
         { message: "Tipe/kategori dokumen tidak valid." },
         { status: 400 }

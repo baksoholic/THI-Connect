@@ -221,6 +221,8 @@ model AcademicPeriod {
 
 model AcademicEvent {
   id          String          @id @default(uuid())
+  externalId  String?         @unique @map("external_id")
+  source      String          @default("LOCAL") // LOCAL, GOOGLE_CALENDAR, GOOGLE_HOLIDAY
   title       String
   description String?
   category    String          @default("KEGIATAN_AKADEMIK") // KEGIATAN_AKADEMIK, LIBUR_NASIONAL, LIBUR_SEKOLAH, UJIAN_ASESMEN, RAPOR_WISUDA, RAPAT_YAYASAN, DEADLINE_KPI, LAINNYA
@@ -237,6 +239,19 @@ model AcademicEvent {
   period AcademicPeriod? @relation(fields: [periodId], references: [id])
 
   @@map("academic_events")
+}
+
+model DocumentType {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("document_types")
 }
 
 model StrategicPerspective {
