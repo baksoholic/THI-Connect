@@ -59,9 +59,45 @@ export async function testGoogleDriveConnection(
 
     const folderName = folderRes.data.name || "Unnamed Folder";
 
+    // 2. Uji kemampuan upload (write test) ke folder tersebut agar terdeteksi jika Service Account tidak punya kuota My Drive
+    try {
+      const probeStream = new Readable();
+      probeStream.push("thi-connect-probe");
+      probeStream.push(null);
+
+      const probeFile = await drive.files.create({
+        requestBody: {
+          name: `.thi_connect_probe_${Date.now()}.txt`,
+          parents: [folderId],
+        },
+        media: {
+          mimeType: "text/plain",
+          body: probeStream,
+        },
+        fields: "id",
+        supportsAllDrives: true,
+      });
+
+      if (probeFile.data.id) {
+        await drive.files.delete({ fileId: probeFile.data.id, supportsAllDrives: true }).catch(() => {});
+      }
+    } catch (writeErr: any) {
+      const msg = writeErr?.message || "";
+      if (msg.includes("storageQuota") || msg.includes("do not have storage quota")) {
+        return {
+          success: false,
+          message: `Folder "${folderName}" ditemukan, TETAPI Service Account Google tidak memiliki kuota penyimpanan di My Drive pribadi. Gunakan Shared Drive (Drive Bersama) di Google Workspace dan tambahkan Service Account sebagai Pengelola Konten, jika tidak file akan otomatis disimpan ke penyimpanan lokal server.`,
+        };
+      }
+      return {
+        success: false,
+        message: `Folder "${folderName}" dapat dibaca, tetapi gagal menulis file uji: ${msg}`,
+      };
+    }
+
     return {
       success: true,
-      message: `Koneksi berhasil! Terhubung ke folder "${folderName}" (${folderId}).`,
+      message: `Koneksi & izin upload berhasil! Terhubung penuh ke folder "${folderName}" (${folderId}).`,
       folderName,
       accountEmail: clientEmail,
     };
@@ -159,7 +195,7 @@ export async function uploadDocumentToStorage(
   await fs.promises.writeFile(filePath, fileBuffer);
 
   const localFileId = `local-${Date.now()}-${Math.random().toString(36).substring(7)}`;
-  const relativeUrl = `/uploads/${encodeURIComponent(storedFilename)}`;
+  const relativeUrl = `/api/uploads/${encodeURIComponent(storedFilename)}`;
 
   return {
     fileId: localFileId,

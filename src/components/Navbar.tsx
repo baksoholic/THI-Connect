@@ -86,7 +86,10 @@ export default function Navbar({ user }: NavbarProps) {
 
             {/* Logout Button */}
             <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={async () => {
+                await signOut({ redirect: false });
+                window.location.href = `${window.location.origin}/login`;
+              }}
               className="p-2 text-gray-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-semibold"
               title="Keluar dari Sistem"
             >

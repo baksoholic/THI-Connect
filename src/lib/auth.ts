@@ -3,23 +3,25 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { getOAuthConfig } from "@/lib/settings";
 import { SessionUser } from "@/types";
 
-export const authOptions: NextAuthOptions = {
-  session: {
-    strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 hari
-  },
-  pages: {
-    signIn: "/login",
-    error: "/login",
-  },
-  providers: [
-    // 1. Google OAuth 2.0 Provider
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID || "placeholder-google-client-id",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "placeholder-google-client-secret",
-    }),
+function buildAuthOptions(googleClientId: string, googleClientSecret: string): NextAuthOptions {
+  return {
+    session: {
+      strategy: "jwt",
+      maxAge: 30 * 24 * 60 * 60, // 30 hari
+    },
+    pages: {
+      signIn: "/login",
+      error: "/login",
+    },
+    providers: [
+      // 1. Google OAuth 2.0 Provider (dinamis dari DB Settings / .env)
+      GoogleProvider({
+        clientId: googleClientId || "placeholder-google-client-id",
+        clientSecret: googleClientSecret || "placeholder-google-client-secret",
+      }),
 
     // 2. Credentials Provider (Email & Password)
     CredentialsProvider({
@@ -165,4 +167,15 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
   },
-};
+  };
+}
+
+export const authOptions: NextAuthOptions = buildAuthOptions(
+  process.env.GOOGLE_CLIENT_ID || "",
+  process.env.GOOGLE_CLIENT_SECRET || ""
+);
+
+export async function getAuthOptions(): Promise<NextAuthOptions> {
+  const oauth = await getOAuthConfig();
+  return buildAuthOptions(oauth.clientId, oauth.clientSecret);
+}
