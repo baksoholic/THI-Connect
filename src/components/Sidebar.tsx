@@ -1,15 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   FileText,
   Archive,
   Users,
   Settings,
-  ShieldAlert,
   BarChart3,
   Activity,
   ClipboardCheck,
@@ -17,159 +16,363 @@ import {
   Database,
   FileSpreadsheet,
   Building2,
+  Inbox,
+  Send,
+  CheckSquare,
+  ChevronDown,
+  ChevronRight,
+  ChevronLeft,
+  KeyRound,
+  X,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
 interface SidebarProps {
   user: SessionUser;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
 }
 
-export default function Sidebar({ user }: SidebarProps) {
+interface NavItem {
+  name: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  show: boolean;
+  matchExact?: boolean;
+}
+
+interface NavGroup {
+  id: string;
+  label: string;
+  items: NavItem[];
+}
+
+export default function Sidebar({
+  user,
+  collapsed,
+  onToggleCollapse,
+  mobileOpen,
+  onCloseMobile,
+}: SidebarProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentCategory = searchParams.get("category") || "";
+  const currentStatus = searchParams.get("status") || "";
 
   const isSuperadmin = user.role === "SUPERADMIN";
   const isYayasan = user.role === "YAYASAN";
   const isStaffTu = user.role === "STAFF_TU";
 
-  const kpiNavigation = [
-    {
-      name: "Executive Dashboard",
-      href: "/dashboard/kpi",
-      icon: BarChart3,
-      show: !isStaffTu,
-    },
-    {
-      name: "Monitoring KPI",
-      href: "/dashboard/kpi/monitoring",
-      icon: Activity,
-      show: !isStaffTu,
-    },
-    {
-      name: "Evaluasi Kinerja",
-      href: "/dashboard/kpi/evaluation",
-      icon: ClipboardCheck,
-      show: !isStaffTu,
-    },
-    {
-      name: "Program Kerja",
-      href: "/dashboard/kpi/programs",
-      icon: Briefcase,
-      show: !isStaffTu,
-    },
-    {
-      name: "Master Data KPI",
-      href: "/dashboard/kpi/master",
-      icon: Database,
-      show: isSuperadmin || user.role === "KEPALA_BIDANG" || user.role === "KEPALA_UNIT",
-    },
-    {
-      name: "Laporan KPI",
-      href: "/dashboard/kpi/reports",
-      icon: FileSpreadsheet,
-      show: !isStaffTu,
-    },
-    {
-      name: "Struktur & Periode",
-      href: "/dashboard/kpi/organization",
-      icon: Building2,
-      show: isSuperadmin,
-    },
-  ];
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    dashboard: true,
+    surat: true,
+    kpi: true,
+    master: true,
+    system: true,
+  });
 
-  const persuratanNavigation = [
-    {
-      name: "Ringkasan Persuratan",
-      href: "/dashboard",
-      icon: LayoutDashboard,
-      show: true,
-    },
-    {
-      name: "Manajemen Dokumen",
-      href: "/dashboard/documents",
-      icon: FileText,
-      show: true,
-    },
-    {
-      name: "Arsip Global Yayasan",
-      href: "/dashboard/archive",
-      icon: Archive,
-      show: isSuperadmin || isYayasan,
-    },
-    {
-      name: "Manajemen Pengguna",
-      href: "/dashboard/users",
-      icon: Users,
-      show: isSuperadmin,
-    },
-    {
-      name: "Pengaturan Sistem",
-      href: "/dashboard/settings",
-      icon: Settings,
-      show: isSuperadmin,
-    },
-  ];
-
-  const renderLink = (item: { name: string; href: string; icon: any }) => {
-    const isActive = pathname === item.href;
-    const Icon = item.icon;
-    return (
-      <Link
-        key={item.href}
-        href={item.href}
-        className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors ${
-          isActive
-            ? "bg-[#005929] text-white font-semibold shadow-sm"
-            : "text-gray-600 hover:text-[#005929] hover:bg-[#F5F7F6]"
-        }`}
-      >
-        <Icon
-          className={`w-4 h-4 shrink-0 ${
-            isActive ? "text-[#C6A15B]" : "text-gray-400"
-          }`}
-        />
-        <span className="truncate">{item.name}</span>
-      </Link>
-    );
+  const toggleGroup = (id: string) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const groups: NavGroup[] = [
+    {
+      id: "dashboard",
+      label: "DASHBOARD",
+      items: [
+        {
+          name: "Overview",
+          href: "/dashboard",
+          icon: LayoutDashboard,
+          show: true,
+          matchExact: true,
+        },
+      ],
+    },
+    {
+      id: "surat",
+      label: "MANAJEMEN SURAT",
+      items: [
+        {
+          name: "Semua Dokumen",
+          href: "/dashboard/documents",
+          icon: FileText,
+          show: true,
+          matchExact: true,
+        },
+        {
+          name: "Surat Masuk",
+          href: "/dashboard/documents?category=SURAT_MASUK",
+          icon: Inbox,
+          show: true,
+        },
+        {
+          name: "Surat Keluar",
+          href: "/dashboard/documents?category=SURAT_KELUAR",
+          icon: Send,
+          show: true,
+        },
+        {
+          name: "Persetujuan",
+          href: "/dashboard/documents?status=IN_REVIEW",
+          icon: CheckSquare,
+          show: !isStaffTu,
+        },
+        {
+          name: "Arsip Surat",
+          href: "/dashboard/archive",
+          icon: Archive,
+          show: isSuperadmin || isYayasan,
+        },
+      ],
+    },
+    {
+      id: "kpi",
+      label: "KPI TRACKING",
+      items: [
+        {
+          name: "Dashboard KPI",
+          href: "/dashboard/kpi",
+          icon: BarChart3,
+          show: !isStaffTu,
+          matchExact: true,
+        },
+        {
+          name: "Input Realisasi",
+          href: "/dashboard/kpi/monitoring",
+          icon: Activity,
+          show: !isStaffTu,
+        },
+        {
+          name: "Penilaian",
+          href: "/dashboard/kpi/evaluation",
+          icon: ClipboardCheck,
+          show: !isStaffTu,
+        },
+        {
+          name: "Program Kerja",
+          href: "/dashboard/kpi/programs",
+          icon: Briefcase,
+          show: !isStaffTu,
+        },
+        {
+          name: "Laporan KPI",
+          href: "/dashboard/kpi/reports",
+          icon: FileSpreadsheet,
+          show: !isStaffTu,
+        },
+      ],
+    },
+    {
+      id: "master",
+      label: "MASTER DATA",
+      items: [
+        {
+          name: "Unit Kerja & Periode",
+          href: "/dashboard/kpi/organization",
+          icon: Building2,
+          show: isSuperadmin,
+        },
+        {
+          name: "Pengguna",
+          href: "/dashboard/users",
+          icon: Users,
+          show: isSuperadmin,
+        },
+        {
+          name: "Indikator KPI",
+          href: "/dashboard/kpi/master",
+          icon: Database,
+          show: isSuperadmin || user.role === "KEPALA_BIDANG" || user.role === "KEPALA_UNIT",
+        },
+      ],
+    },
+    {
+      id: "system",
+      label: "SYSTEM",
+      items: [
+        {
+          name: "Pengaturan",
+          href: "/dashboard/settings",
+          icon: Settings,
+          show: isSuperadmin,
+        },
+        {
+          name: "Ganti Kata Sandi",
+          href: "/change-password",
+          icon: KeyRound,
+          show: true,
+        },
+      ],
+    },
+  ];
+
+  const isItemActive = (item: NavItem) => {
+    const [basePath, queryStr] = item.href.split("?");
+    if (queryStr) {
+      const params = new URLSearchParams(queryStr);
+      const qCat = params.get("category") || "";
+      const qStatus = params.get("status") || "";
+      return (
+        pathname === basePath &&
+        ((qCat && currentCategory === qCat) || (qStatus && currentStatus === qStatus))
+      );
+    }
+    if (item.matchExact && basePath === "/dashboard/documents") {
+      return pathname === basePath && !currentCategory && !currentStatus;
+    }
+    return pathname === basePath;
+  };
+
+  const renderSidebarContent = (isMobile = false) => (
+    <div className="flex flex-col h-full justify-between">
+      <div className="space-y-4">
+        {/* Brand Header inside Sidebar */}
+        <div
+          className={`flex items-center ${
+            collapsed && !isMobile ? "justify-center px-2" : "justify-between px-3"
+          } py-2 border-b border-[#E5E7EB]`}
+        >
+          <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#005929] to-[#087A50] flex items-center justify-center text-white font-extrabold text-sm shadow-sm border border-[#D6AD50]/50 shrink-0">
+              THI
+            </div>
+            {(!collapsed || isMobile) && (
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-[#005929] tracking-tight truncate">
+                  THI Connect
+                </p>
+                <p className="text-[10px] font-medium text-[#6B7280] truncate">
+                  YPI Tunas Harapan Ilahi
+                </p>
+              </div>
+            )}
+          </Link>
+
+          {isMobile ? (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F5F7F6]"
+              aria-label="Tutup menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="hidden md:flex p-1.5 rounded-lg text-[#6B7280] hover:text-[#005929] hover:bg-[#E8F4ED] transition-colors"
+              title={collapsed ? "Perluas Sidebar" : "Ciutkan Sidebar"}
+            >
+              {collapsed ? (
+                <ChevronRight className="w-4 h-4" />
+              ) : (
+                <ChevronLeft className="w-4 h-4" />
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* Navigation Groups */}
+        <div className="space-y-3 px-2">
+          {groups.map((group) => {
+            const visibleItems = group.items.filter((i) => i.show);
+            if (visibleItems.length === 0) return null;
+            const isOpen = openGroups[group.id] !== false;
+
+            return (
+              <div key={group.id}>
+                {(!collapsed || isMobile) && (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold text-[#6B7280] uppercase tracking-wider hover:text-[#005929] transition-colors"
+                  >
+                    <span>{group.label}</span>
+                    {isOpen ? (
+                      <ChevronDown className="w-3 h-3" />
+                    ) : (
+                      <ChevronRight className="w-3 h-3" />
+                    )}
+                  </button>
+                )}
+
+                {(isOpen || (collapsed && !isMobile)) && (
+                  <nav className="space-y-0.5 mt-1">
+                    {visibleItems.map((item) => {
+                      const active = isItemActive(item);
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={isMobile ? onCloseMobile : undefined}
+                          title={collapsed && !isMobile ? item.name : undefined}
+                          className={`flex items-center ${
+                            collapsed && !isMobile ? "justify-center px-2" : "gap-2.5 px-3"
+                          } py-2 rounded-xl text-xs font-medium transition-all ${
+                            active
+                              ? "bg-[#005929] text-white font-semibold shadow-sm"
+                              : "text-[#1F2937] hover:text-[#005929] hover:bg-[#E8F4ED]/70"
+                          }`}
+                        >
+                          <Icon
+                            className={`w-4 h-4 shrink-0 ${
+                              active ? "text-[#D6AD50]" : "text-[#6B7280]"
+                            }`}
+                          />
+                          {(!collapsed || isMobile) && (
+                            <span className="truncate">{item.name}</span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Institutional Footer */}
+      {(!collapsed || isMobile) && (
+        <div className="mx-3 mt-6 p-3 rounded-xl bg-[#E8F4ED]/70 border border-[#005929]/15">
+          <p className="text-[11px] font-bold text-[#005929]">YPI THI</p>
+          <p className="text-[10px] text-[#6B7280] mt-0.5 leading-relaxed italic">
+            &ldquo;Berakar Iman, Bertumbuh Ilmu, Berdampak Mulia.&rdquo;
+          </p>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <aside className="w-full md:w-64 bg-white border-r border-gray-200 min-h-[calc(100vh-4rem)] p-4 flex flex-col justify-between shrink-0">
-      <div className="space-y-5">
-        <div>
-          <div className="px-3 py-1.5 text-[10px] font-bold text-[#005929] uppercase tracking-wider flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#C6A15B]" />
-            THI KPI Tracking
-          </div>
-          <nav className="space-y-1 mt-1">
-            {kpiNavigation.filter((i) => i.show).map(renderLink)}
-          </nav>
-        </div>
+    <>
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`hidden md:flex flex-col bg-white border-r border-[#E5E7EB] py-3 transition-all duration-200 shrink-0 ${
+          collapsed ? "w-[72px]" : "w-64"
+        }`}
+      >
+        {renderSidebarContent(false)}
+      </aside>
 
-        <div>
-          <div className="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-            Persuratan & Sistem
-          </div>
-          <nav className="space-y-1 mt-1">
-            {persuratanNavigation.filter((i) => i.show).map(renderLink)}
-          </nav>
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+            onClick={onCloseMobile}
+          />
+          <aside className="relative w-72 max-w-[85vw] bg-white h-full py-3 shadow-2xl overflow-y-auto z-10">
+            {renderSidebarContent(true)}
+          </aside>
         </div>
-      </div>
-
-      {/* Role Notice Card */}
-      <div className="mt-8 p-3 rounded-xl bg-[#F5F7F6] border border-gray-200/70">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#005929]">
-          <ShieldAlert className="w-4 h-4 text-[#C6A15B]" />
-          Hak Akses: {user.role.replace("_", " ")}
-        </div>
-        <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-          {isSuperadmin && "Kendali penuh seluruh modul KPI, persuratan, user, HRIS sync & pengaturan."}
-          {isYayasan && "Akses eksekutif Read-Only untuk memantau seluruh KPI, laporan, & arsip yayasan."}
-          {user.role === "REVIEWER" && "Tim Monitoring & Evaluasi: Verifikasi & berikan catatan pada realisasi KPI."}
-          {user.role === "PIC_KPI" && "Penanggung Jawab Indikator: Input realisasi & dokumen bukti KPI."}
-          {(user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG") &&
-            "Kelola KPI, input realisasi, evaluasi triwulanan, & dokumen unit/bidang Anda."}
-        </p>
-      </div>
-    </aside>
+      )}
+    </>
   );
 }

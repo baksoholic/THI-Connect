@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import Navbar from "@/components/Navbar";
-import Sidebar from "@/components/Sidebar";
+import DashboardShell from "@/components/DashboardShell";
 import { SessionUser } from "@/types";
 
 export default async function DashboardLayout({
@@ -22,15 +21,5 @@ export default async function DashboardLayout({
     redirect("/change-password");
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <Navbar user={user} />
-      <div className="flex-1 flex flex-col md:flex-row max-w-7xl w-full mx-auto">
-        <Sidebar user={user} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
-          {children}
-        </main>
-      </div>
-    </div>
-  );
+  return <DashboardShell user={user}>{children}</DashboardShell>;
 }

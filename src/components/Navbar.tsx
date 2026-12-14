@@ -1,101 +1,257 @@
 "use client";
 
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { LogOut, User as UserIcon, Shield, Building2 } from "lucide-react";
+import {
+  LogOut,
+  Shield,
+  Building2,
+  Menu,
+  ChevronDown,
+  Plus,
+  UploadCloud,
+  Activity,
+  FileSpreadsheet,
+  KeyRound,
+  ChevronRight,
+} from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
+import GlobalSearch from "./GlobalSearch";
 import { SessionUser } from "@/types";
 
 interface NavbarProps {
   user: SessionUser;
+  onOpenMobileMenu: () => void;
 }
 
-export default function Navbar({ user }: NavbarProps) {
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case "SUPERADMIN":
-        return "bg-rose-100 text-rose-800 border-rose-200";
-      case "YAYASAN":
-        return "bg-amber-100 text-amber-800 border-amber-200";
-      case "KEPALA_BIDANG":
-        return "bg-sky-100 text-sky-800 border-sky-200";
-      case "KEPALA_UNIT":
-      default:
-        return "bg-emerald-100 text-emerald-800 border-emerald-200";
-    }
-  };
+const ROUTE_LABELS: Record<string, string> = {
+  dashboard: "Dashboard",
+  documents: "Manajemen Surat",
+  archive: "Arsip Global",
+  users: "Pengguna",
+  settings: "Pengaturan",
+  kpi: "KPI Tracking",
+  monitoring: "Input Realisasi",
+  evaluation: "Penilaian",
+  programs: "Program Kerja",
+  master: "Master Data KPI",
+  reports: "Laporan KPI",
+  organization: "Unit Kerja & Periode",
+};
+
+export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
+  const pathname = usePathname();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const quickRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+      if (quickRef.current && !quickRef.current.contains(e.target as Node)) {
+        setQuickOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const getRoleLabel = (role: string) => {
     switch (role) {
       case "SUPERADMIN":
         return "Superadmin";
       case "YAYASAN":
-        return "Pengurus Yayasan (Read-Only)";
+        return user.subRole ? `Yayasan (${user.subRole})` : "Pengurus Yayasan";
       case "KEPALA_BIDANG":
         return "Kepala Bidang";
+      case "STAFF_TU":
+        return "Staff TU Unit";
       case "KEPALA_UNIT":
-      default:
         return "Kepala Unit";
+      default:
+        return role;
     }
   };
 
-  return (
-    <header className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
-          {/* Brand Logo & Name */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#005929] to-[#00834A] flex items-center justify-center text-white font-black text-lg shadow-md border border-[#C6A15B]/40">
-              THI
-            </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-black text-[#005929] leading-tight tracking-tight">
-                THI CONNECT
-              </h1>
-              <p className="text-[11px] text-gray-500 font-medium">
-                Persuratan, Laporan & KPI Tracking — YPI THI
-              </p>
-            </div>
-          </div>
+  const segments = pathname.split("/").filter(Boolean);
+  const breadcrumbs = segments.map((seg, idx) => ({
+    label: ROUTE_LABELS[seg] || seg,
+    href: "/" + segments.slice(0, idx + 1).join("/"),
+    isLast: idx === segments.length - 1,
+  }));
 
-          {/* User Profile, Badges, & Actions */}
-          <div className="flex items-center gap-3 sm:gap-5">
-            {/* Role & Unit Badges */}
-            <div className="hidden md:flex flex-col items-end">
-              <span className="text-sm font-semibold text-gray-800">{user.name}</span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span
-                  className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${getRoleBadge(
-                    user.role
-                  )} flex items-center gap-1`}
-                >
-                  <Shield className="w-3 h-3" />
-                  {getRoleLabel(user.role)}
-                </span>
-                {user.unitCode && (
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200 flex items-center gap-1">
-                    <Building2 className="w-3 h-3" />
-                    {user.unitCode}
-                  </span>
+  const isYayasan = user.role === "YAYASAN";
+  const isStaffTu = user.role === "STAFF_TU";
+
+  return (
+    <header className="bg-white border-b border-[#E5E7EB] sticky top-0 z-30">
+      <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        {/* Left: Mobile Menu + Breadcrumbs */}
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            className="md:hidden p-2 rounded-xl text-[#1F2937] hover:bg-[#F5F7F6] border border-[#E5E7EB]"
+            aria-label="Buka menu navigasi"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+
+          <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs">
+            <Link
+              href="/dashboard"
+              className="font-semibold text-[#005929] hover:underline"
+            >
+              THI Connect
+            </Link>
+            {breadcrumbs.map((bc) => (
+              <React.Fragment key={bc.href}>
+                <ChevronRight className="w-3.5 h-3.5 text-[#6B7280]" />
+                {bc.isLast ? (
+                  <span className="font-semibold text-[#1F2937]">{bc.label}</span>
+                ) : (
+                  <Link href={bc.href} className="text-[#6B7280] hover:text-[#005929]">
+                    {bc.label}
+                  </Link>
+                )}
+              </React.Fragment>
+            ))}
+          </nav>
+        </div>
+
+        {/* Center: Global Search */}
+        <div className="flex-1 flex justify-center max-w-md">
+          <GlobalSearch />
+        </div>
+
+        {/* Right: Quick Action, Notifications, Profile Dropdown */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Quick Action Dropdown */}
+          <div ref={quickRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setQuickOpen((v) => !v)}
+              className="px-3 py-1.5 bg-[#005929] hover:bg-[#087A50] text-white text-xs font-semibold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#D6AD50]" />
+              <span className="hidden lg:inline">Aksi Cepat</span>
+            </button>
+
+            {quickOpen && (
+              <div className="absolute right-0 mt-2 w-56 bg-white border border-[#E5E7EB] rounded-2xl shadow-xl py-1.5 z-50">
+                {!isYayasan && (
+                  <Link
+                    href="/dashboard/documents"
+                    onClick={() => setQuickOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-[#1F2937] hover:bg-[#E8F4ED]/70 hover:text-[#005929]"
+                  >
+                    <UploadCloud className="w-4 h-4 text-[#005929]" />
+                    Unggah / Buat Surat Baru
+                  </Link>
+                )}
+                {!isStaffTu && !isYayasan && (
+                  <Link
+                    href="/dashboard/kpi/monitoring"
+                    onClick={() => setQuickOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-[#1F2937] hover:bg-[#E8F4ED]/70 hover:text-[#005929]"
+                  >
+                    <Activity className="w-4 h-4 text-[#087A50]" />
+                    Input Realisasi KPI
+                  </Link>
+                )}
+                {!isStaffTu && (
+                  <Link
+                    href="/dashboard/kpi/reports"
+                    onClick={() => setQuickOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-[#1F2937] hover:bg-[#E8F4ED]/70 hover:text-[#005929]"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-[#D6AD50]" />
+                    Lihat Laporan KPI
+                  </Link>
+                )}
+                {isYayasan && (
+                  <Link
+                    href="/dashboard/archive"
+                    onClick={() => setQuickOpen(false)}
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-[#1F2937] hover:bg-[#E8F4ED]/70 hover:text-[#005929]"
+                  >
+                    <Building2 className="w-4 h-4 text-[#005929]" />
+                    Arsip Global Yayasan
+                  </Link>
                 )}
               </div>
-            </div>
+            )}
+          </div>
 
-            {/* Notification Dropdown */}
-            <NotificationDropdown />
+          <NotificationDropdown />
 
-            {/* Logout Button */}
+          {/* Account Dropdown */}
+          <div ref={accountRef} className="relative">
             <button
-              onClick={async () => {
-                await signOut({ redirect: false });
-                window.location.href = `${window.location.origin}/login`;
-              }}
-              className="p-2 text-gray-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-semibold"
-              title="Keluar dari Sistem"
+              type="button"
+              onClick={() => setAccountOpen((v) => !v)}
+              className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl border border-[#E5E7EB] hover:bg-[#F5F7F6] transition-colors"
             >
-              <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Keluar</span>
+              <div className="w-7 h-7 rounded-lg bg-[#E8F4ED] text-[#005929] font-bold text-xs flex items-center justify-center">
+                {user.name?.charAt(0)?.toUpperCase() || "U"}
+              </div>
+              <div className="hidden md:block text-left">
+                <p className="text-xs font-semibold text-[#1F2937] leading-none max-w-[130px] truncate">
+                  {user.name}
+                </p>
+                <p className="text-[10px] text-[#6B7280] mt-0.5 leading-none">
+                  {getRoleLabel(user.role)}
+                </p>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 text-[#6B7280]" />
             </button>
+
+            {accountOpen && (
+              <div className="absolute right-0 mt-2 w-60 bg-white border border-[#E5E7EB] rounded-2xl shadow-xl py-2 z-50">
+                <div className="px-4 py-2 border-b border-[#E5E7EB]">
+                  <p className="text-xs font-bold text-[#1F2937] truncate">{user.name}</p>
+                  <p className="text-[11px] text-[#6B7280] truncate">{user.email}</p>
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E8F4ED] text-[#005929]">
+                      <Shield className="w-2.5 h-2.5" />
+                      {getRoleLabel(user.role)}
+                    </span>
+                    {user.unitCode && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F5F7F6] text-[#6B7280] border border-[#E5E7EB]">
+                        <Building2 className="w-2.5 h-2.5" />
+                        {user.unitCode}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <Link
+                  href="/change-password"
+                  onClick={() => setAccountOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#1F2937] hover:bg-[#F5F7F6]"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-[#6B7280]" />
+                  Ganti Kata Sandi
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut({ redirect: false });
+                    window.location.href = `${window.location.origin}/login`;
+                  }}
+                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 text-left"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Keluar dari Sistem
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

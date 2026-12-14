@@ -401,27 +401,26 @@ export default function UserManagementPage() {
           <table className="w-full text-left text-xs text-gray-600">
             <thead className="bg-gray-50/70 text-[11px] uppercase tracking-wider text-gray-400 font-semibold border-b border-gray-200">
               <tr>
-                <th className="px-4 py-3.5">Nama & Email</th>
-                <th className="px-4 py-3.5">Peran (Role)</th>
-                <th className="px-4 py-3.5">Unit / Bidang</th>
-                <th className="px-4 py-3.5">Verifikasi Email</th>
-                <th className="px-4 py-3.5">Tanggal Terdaftar</th>
-                <th className="px-4 py-3.5 text-right">Aksi</th>
+                <th className="px-3 py-3">Nama &amp; Email</th>
+                <th className="px-3 py-3">Peran</th>
+                <th className="px-3 py-3">Unit / Bidang</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="px-3 py-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
                     Memuat data pengguna...
                   </td>
                 </tr>
               ) : (
                 filteredUsers.map((u) => (
                   <tr key={u.id} className="hover:bg-gray-50/70 transition-colors">
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <p className="font-semibold text-gray-900">{u.name}</p>
+                    <td className="px-3 py-3 max-w-[230px]">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="font-semibold text-gray-900 break-words">{u.name}</p>
                         {u.source === "HRMS" && (
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
                             HRMS
@@ -433,25 +432,30 @@ export default function UserManagementPage() {
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-gray-400">
+                      <p className="text-[11px] text-gray-500 break-all">
                         {u.email}
-                        {u.nip ? ` • NIP: ${u.nip}` : ""}
-                        {u.position ? ` (${u.position})` : ""}
                       </p>
+                      {(u.nip || u.position) && (
+                        <p className="text-[10px] text-gray-400 truncate">
+                          {u.nip ? `NIP: ${u.nip}` : ""}
+                          {u.nip && u.position ? " • " : ""}
+                          {u.position || ""}
+                        </p>
+                      )}
                     </td>
 
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 w-fit">
-                        <Shield className="w-3 h-3" />
+                    <td className="px-3 py-3">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
+                        <Shield className="w-3 h-3 shrink-0" />
                         {u.role.name}
                       </span>
                     </td>
 
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="px-3 py-3 max-w-[180px]">
                       {u.unit ? (
                         <div>
-                          <span className="font-medium text-gray-800">{u.unit.name}</span>
-                          <span className="text-[10px] text-gray-400 block font-mono">
+                          <span className="font-medium text-gray-800 block leading-snug">{u.unit.name}</span>
+                          <span className="text-[10px] text-gray-400 font-mono">
                             {u.unit.code}
                           </span>
                         </div>
@@ -460,44 +464,45 @@ export default function UserManagementPage() {
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="px-3 py-3">
                       {u.isEmailVerified ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          <CheckCircle className="w-3 h-3 text-emerald-600" />
-                          Terverifikasi
+                          <CheckCircle className="w-3 h-3 text-emerald-600 shrink-0" />
+                          Aktif
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                          <XCircle className="w-3 h-3 text-amber-600" />
+                          <XCircle className="w-3 h-3 text-amber-600 shrink-0" />
                           Belum Aktif
                         </span>
                       )}
+                      <span className="block text-[10px] text-gray-400 mt-0.5">
+                        {new Date(u.createdAt).toLocaleDateString("id-ID", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </span>
                     </td>
 
-                    <td className="px-4 py-3.5 whitespace-nowrap text-gray-400 text-[11px]">
-                      {new Date(u.createdAt).toLocaleDateString("id-ID", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </td>
-
-                    <td className="px-4 py-3.5 whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="px-3 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => openEditUser(u)}
-                          className="p-1.5 text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
-                          title="Review & Edit Role / Unit"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors"
+                          title="Edit Pengguna"
                         >
-                          <Edit3 className="w-4 h-4" />
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
                         </button>
                         {u.id !== user.id && (
                           <button
                             onClick={() => handleDeleteUser(u.id, u.name)}
-                            className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
                             title="Hapus Pengguna"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
                           </button>
                         )}
                       </div>

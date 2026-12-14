@@ -24,6 +24,8 @@ interface DocumentTableProps {
   user: SessionUser;
   onRefresh: () => void;
   isArchiveView?: boolean;
+  initialCategory?: string;
+  initialStatus?: string;
 }
 
 export default function DocumentTable({
@@ -31,10 +33,20 @@ export default function DocumentTable({
   user,
   onRefresh,
   isArchiveView = false,
+  initialCategory = "",
+  initialStatus = "",
 }: DocumentTableProps) {
   const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [selectedStatus, setSelectedStatus] = useState(initialStatus);
+
+  useEffect(() => {
+    setSelectedCategory(initialCategory);
+  }, [initialCategory]);
+
+  useEffect(() => {
+    setSelectedStatus(initialStatus);
+  }, [initialStatus]);
   const [selectedBidang, setSelectedBidang] = useState("");
   const [selectedUnit, setSelectedUnit] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");

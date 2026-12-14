@@ -1,189 +1,323 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
-import {
-  FileText,
-  CheckCircle2,
-  Clock,
-  Inbox,
-  UploadCloud,
-  ArrowRight,
-  Building,
-} from "lucide-react";
 import Link from "next/link";
+import {
+  Inbox,
+  Send,
+  ClipboardList,
+  Target,
+  FileText,
+  ArrowRight,
+  Calendar,
+  Building2,
+  Shield,
+  FolderLock,
+} from "lucide-react";
 import DocumentTable from "@/components/DocumentTable";
 import UploadDocumentModal from "@/components/UploadDocumentModal";
+import DashboardMetricCard from "@/components/dashboard/DashboardMetricCard";
+import QuickActionCard from "@/components/dashboard/QuickActionCard";
+import CorrespondenceStatusChart from "@/components/dashboard/CorrespondenceStatusChart";
+import KPITrendChart from "@/components/dashboard/KPITrendChart";
+import KPIProgressCard from "@/components/dashboard/KPIProgressCard";
+import UnitPerformanceTable from "@/components/dashboard/UnitPerformanceTable";
+import ActivityTimeline from "@/components/dashboard/ActivityTimeline";
+import AnnouncementCard from "@/components/dashboard/AnnouncementCard";
+import { CardSkeleton, PanelSkeleton } from "@/components/dashboard/LoadingSkeleton";
 import { DocumentItem, SessionUser } from "@/types";
 
 export default function DashboardOverviewPage() {
   const { data: session } = useSession();
+  const user = session?.user as SessionUser | undefined;
+
+  const [overview, setOverview] = useState<any>(null);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
 
-  const user = session?.user as SessionUser | undefined;
+  // Filters
+  const [range, setRange] = useState("30d");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const [quarter, setQuarter] = useState(1);
 
-  const fetchDocuments = async () => {
+  const fetchDashboardData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/documents");
-      if (res.ok) {
-        const data = await res.json();
-        setDocuments(data.data || []);
+      const params = new URLSearchParams({ range, quarter: String(quarter) });
+      if (range === "custom" && customFrom && customTo) {
+        params.set("from", customFrom);
+        params.set("to", customTo);
+      }
+
+      const [ovRes, docRes] = await Promise.all([
+        fetch(`/api/dashboard/overview?${params.toString()}`),
+        fetch("/api/documents"),
+      ]);
+
+      if (ovRes.ok) {
+        const ovJson = await ovRes.json();
+        setOverview(ovJson);
+      }
+      if (docRes.ok) {
+        const docJson = await docRes.json();
+        setDocuments(docJson.data || []);
       }
     } catch (e) {
-      console.error(e);
+      console.error("Gagal memuat dashboard:", e);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [range, customFrom, customTo, quarter]);
 
   useEffect(() => {
-    fetchDocuments();
-  }, []);
+    fetchDashboardData();
+  }, [fetchDashboardData]);
 
   if (!user) return null;
 
-  const isYayasan = user.role === "YAYASAN";
-  const isSuperadmin = user.role === "SUPERADMIN";
+  const isStaffTu = user.role === "STAFF_TU";
+  const todayFormatted = new Date().toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
-  // Statistik Dinamis
-  const totalDocs = documents.length;
-  const approvedDocs = documents.filter((d) => d.status === "APPROVED").length;
-  const pendingDocs = documents.filter((d) => d.status === "SUBMITTED").length;
+  const getRoleDisplay = (role: string) => {
+    switch (role) {
+      case "SUPERADMIN":
+        return "Super Administrator";
+      case "YAYASAN":
+        return user.subRole ? `Pengurus Yayasan (${user.subRole})` : "Pengurus Yayasan / BPH";
+      case "KEPALA_BIDANG":
+        return "Kepala Bidang";
+      case "KEPALA_UNIT":
+        return "Kepala Unit Sekolah";
+      case "STAFF_TU":
+        return "Staff TU Unit";
+      default:
+        return role;
+    }
+  };
 
-  const assignedToMe = documents.filter((d) =>
-    d.accesses?.some((a) => a.userId === user.id)
-  ).length;
-
-  const needMyReceipt = documents.filter((d) =>
-    d.accesses?.some((a) => a.userId === user.id && !a.isReceived)
-  ).length;
+  const metrics = overview?.metrics;
+  const corr = overview?.correspondenceAnalytics;
+  const kpi = overview?.kpiAnalytics;
 
   return (
-    <div className="space-y-6">
-      {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-emerald-800 to-teal-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-emerald-900/10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider mb-1">
-            <Building className="w-4 h-4" />
-            Portal Persuratan & Laporan
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Selamat Datang, {user.name}
-          </h1>
-          <p className="text-xs sm:text-sm text-emerald-100/80 mt-1 max-w-xl leading-relaxed">
-            {isYayasan &&
-              "Anda memiliki hak akses Read-Only global untuk melihat dan mengunduh seluruh arsip dokumen yayasan."}
-            {isSuperadmin &&
-              "Anda memiliki wewenang Superadmin untuk mengelola pengguna, membagikan hak akses dokumen, dan melakukan persetujuan (approval)."}
-            {!isYayasan &&
-              !isSuperadmin &&
-              `Anda bertindak sebagai ${user.role} untuk Unit ${user.unitCode || "THI"}. Pantau dokumen keluar-masuk dan tandai dokumen yang telah Anda terima.`}
-          </p>
-        </div>
+    <div className="space-y-6 pb-8">
+      {/* A. Welcome Section */}
+      <section className="rounded-2xl bg-[#005929] thi-pattern text-white p-6 sm:p-7 shadow-sm border border-[#005929]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#E8F4ED]">
+              <span className="inline-flex items-center gap-1 bg-white/10 px-2.5 py-0.5 rounded-full">
+                <Calendar className="w-3 h-3 text-[#D6AD50]" />
+                {todayFormatted}
+              </span>
+              <span className="inline-flex items-center gap-1 bg-white/10 px-2.5 py-0.5 rounded-full">
+                <Shield className="w-3 h-3 text-[#D6AD50]" />
+                {getRoleDisplay(user.role)}
+              </span>
+              {user.unitName && (
+                <span className="inline-flex items-center gap-1 bg-white/10 px-2.5 py-0.5 rounded-full">
+                  <Building2 className="w-3 h-3 text-[#D6AD50]" />
+                  {user.unitName}
+                </span>
+              )}
+            </div>
 
-        {!isYayasan && (
-          <button
-            onClick={() => setIsUploadOpen(true)}
-            className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold rounded-2xl shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-2 shrink-0"
-          >
-            <UploadCloud className="w-4 h-4" />
-            Unggah Dokumen Baru
-          </button>
-        )}
-      </div>
-
-      {/* Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500">Total Dokumen</p>
-            <h3 className="text-2xl font-bold text-gray-900 mt-1">{totalDocs}</h3>
-            <span className="text-[10px] text-gray-400">Dalam cakupan akses</span>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-            <FileText className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500">Disetujui Yayasan</p>
-            <h3 className="text-2xl font-bold text-emerald-600 mt-1">{approvedDocs}</h3>
-            <span className="text-[10px] text-gray-400">Status Approved</span>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500">Menunggu Approval</p>
-            <h3 className="text-2xl font-bold text-amber-600 mt-1">{pendingDocs}</h3>
-            <span className="text-[10px] text-gray-400">Status Submitted</span>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-            <Clock className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500">
-              {isSuperadmin || isYayasan ? "Ditugaskan Antar Unit" : "Ditujukan ke Saya"}
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight pt-1">
+              Selamat Datang, {user.name}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#E8F4ED]/90 max-w-2xl">
+              Pantau aktivitas, kinerja, dan pencapaian organisasi dalam satu tempat.
             </p>
-            <h3 className="text-2xl font-bold text-sky-600 mt-1">
-              {isSuperadmin || isYayasan ? totalDocs : assignedToMe}
-            </h3>
-            <span className="text-[10px] text-gray-400">
-              {!isSuperadmin && !isYayasan && needMyReceipt > 0
-                ? `${needMyReceipt} belum ditandai`
-                : "Akses tersinkronisasi"}
-            </span>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
-            <Inbox className="w-5 h-5" />
+
+          {overview?.activePeriod && !isStaffTu && (
+            <div className="bg-white/10 backdrop-blur-xs border border-white/15 rounded-xl px-4 py-2.5 shrink-0">
+              <p className="text-[10px] uppercase tracking-wider text-[#D6AD50] font-bold">
+                Periode Pelaporan Aktif
+              </p>
+              <p className="text-xs font-bold text-white mt-0.5">
+                {overview.activePeriod.label}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Quick Actions */}
+      <QuickActionCard user={user} onOpenUpload={() => setIsUploadOpen(true)} />
+
+      {/* B. Summary Metric Cards */}
+      {isLoading && !overview ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <DashboardMetricCard
+            title="Surat Masuk"
+            value={metrics?.suratMasuk?.total ?? 0}
+            subtitle={`${metrics?.suratMasuk?.unread ?? 0} belum ditandai diterima`}
+            icon={Inbox}
+            trendPct={metrics?.suratMasuk?.changePct ?? 0}
+            trendLabel="vs periode lalu"
+            sparkline={metrics?.suratMasuk?.sparkline}
+            accent="green"
+          />
+
+          <DashboardMetricCard
+            title="Surat Keluar"
+            value={metrics?.suratKeluar?.total ?? 0}
+            subtitle={`${metrics?.suratKeluar?.pendingApproval ?? 0} menunggu persetujuan`}
+            icon={Send}
+            trendPct={metrics?.suratKeluar?.changePct ?? 0}
+            trendLabel="vs periode lalu"
+            sparkline={metrics?.suratKeluar?.sparkline}
+            accent="gold"
+          />
+
+          <DashboardMetricCard
+            title="Tindak Lanjut"
+            value={metrics?.tindakLanjut?.total ?? 0}
+            subtitle={`${metrics?.tindakLanjut?.overdue ?? 0} melewati 7 hari • ${
+              metrics?.tindakLanjut?.completionPct ?? 0
+            }% selesai`}
+            icon={ClipboardList}
+            sparkline={metrics?.tindakLanjut?.sparkline}
+            accent="amber"
+          />
+
+          {!isStaffTu ? (
+            <DashboardMetricCard
+              title="Capaian KPI"
+              value={`${metrics?.kpiAchievement?.avgAchievement ?? 0}%`}
+              subtitle={`${metrics?.kpiAchievement?.achievedCount ?? 0}/${
+                metrics?.kpiAchievement?.totalKpis ?? 0
+              } KPI tercapai • ${metrics?.kpiAchievement?.statusLabel || "-"}`}
+              icon={Target}
+              accent="emerald"
+            />
+          ) : (
+            <DashboardMetricCard
+              title="Dokumen Internal"
+              value={documents.length}
+              subtitle="Arsip internal unit terisolasi"
+              icon={FolderLock}
+              accent="blue"
+            />
+          )}
+        </div>
+      )}
+
+      {/* C & E. Correspondence Analytics + KPI Progress Card */}
+      {isLoading && !overview ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8">
+            <PanelSkeleton />
           </div>
+          <div className="lg:col-span-4">
+            <PanelSkeleton />
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className={!isStaffTu ? "lg:col-span-8" : "lg:col-span-12"}>
+            <CorrespondenceStatusChart
+              incomingCount={corr?.incomingCount ?? 0}
+              outgoingCount={corr?.outgoingCount ?? 0}
+              otherCount={corr?.otherCount ?? 0}
+              totalInRange={corr?.totalInRange ?? 0}
+              statusDistribution={corr?.statusDistribution ?? []}
+              range={range}
+              onRangeChange={setRange}
+              customFrom={customFrom}
+              customTo={customTo}
+              onCustomDateChange={(f, t) => {
+                setCustomFrom(f);
+                setCustomTo(t);
+              }}
+            />
+          </div>
+
+          {!isStaffTu && metrics?.kpiAchievement && (
+            <div className="lg:col-span-4">
+              <KPIProgressCard
+                avgAchievement={metrics.kpiAchievement.avgAchievement}
+                targetPct={metrics.kpiAchievement.targetPct}
+                achievedCount={metrics.kpiAchievement.achievedCount}
+                totalKpis={metrics.kpiAchievement.totalKpis}
+                statusLabel={metrics.kpiAchievement.statusLabel}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* D & G. KPI Performance Analytics + Unit Performance Table (hidden for STAFF_TU) */}
+      {!isStaffTu && kpi && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5">
+            <KPITrendChart
+              quarterlyTrends={kpi.quarterlyTrends || []}
+              perspectiveStats={kpi.perspectiveStats || []}
+              quarter={quarter}
+              onQuarterChange={setQuarter}
+            />
+          </div>
+          <div className="lg:col-span-7">
+            <UnitPerformanceTable rows={kpi.unitPerformance || []} />
+          </div>
+        </div>
+      )}
+
+      {/* F & H. Recent Activities & Reminders */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7">
+          <ActivityTimeline activities={overview?.recentActivities || []} />
+        </div>
+        <div className="lg:col-span-5">
+          <AnnouncementCard reminders={overview?.reminders || []} />
         </div>
       </div>
 
-      {/* Dokumen Terbaru */}
+      {/* Latest Documents Table */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-            <FileText className="w-5 h-5 text-emerald-700" />
+          <h2 className="text-sm font-bold text-[#1F2937] flex items-center gap-2">
+            <FileText className="w-4 h-4 text-[#005929]" />
             Dokumen Terbaru
           </h2>
           <Link
             href="/dashboard/documents"
-            className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center gap-1"
+            className="text-xs font-semibold text-[#005929] hover:text-[#087A50] flex items-center gap-1"
           >
-            Lihat Semua Dokumen <ArrowRight className="w-3.5 h-3.5" />
+            Lihat Semua Dokumen
+            <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        {isLoading ? (
-          <div className="p-12 text-center text-xs text-gray-400 bg-white rounded-2xl border border-gray-200">
-            Memuat daftar dokumen...
-          </div>
-        ) : (
-          <DocumentTable
-            documents={documents.slice(0, 10)}
-            user={user}
-            onRefresh={fetchDocuments}
-          />
-        )}
+        <DocumentTable
+          documents={documents.slice(0, 6)}
+          user={user}
+          onRefresh={fetchDashboardData}
+        />
       </div>
 
-      {/* Modal Upload */}
       <UploadDocumentModal
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
         user={user}
-        onSuccess={fetchDocuments}
+        onSuccess={fetchDashboardData}
       />
     </div>
   );

@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useSession } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 import { FileText, UploadCloud } from "lucide-react";
 import DocumentTable from "@/components/DocumentTable";
 import UploadDocumentModal from "@/components/UploadDocumentModal";
 import { DocumentItem, SessionUser } from "@/types";
 
-export default function DocumentsPage() {
+function DocumentsContent() {
   const { data: session } = useSession();
+  const searchParams = useSearchParams();
+  const initialCategory = searchParams.get("category") || "";
+  const initialStatus = searchParams.get("status") || "";
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -121,6 +125,8 @@ export default function DocumentsPage() {
           documents={displayedDocs}
           user={user}
           onRefresh={fetchDocuments}
+          initialCategory={initialCategory}
+          initialStatus={initialStatus}
         />
       )}
 
@@ -131,5 +137,19 @@ export default function DocumentsPage() {
         onSuccess={fetchDocuments}
       />
     </div>
+  );
+}
+
+export default function DocumentsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-12 text-center text-xs text-gray-400 bg-white rounded-2xl border border-gray-200">
+          Memuat halaman dokumen...
+        </div>
+      }
+    >
+      <DocumentsContent />
+    </Suspense>
   );
 }
