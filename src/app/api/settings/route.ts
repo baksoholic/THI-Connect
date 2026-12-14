@@ -14,7 +14,7 @@ import { SessionUser } from "@/types";
 
 const MASKED_SECRET = "••••••••••••••••";
 
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
@@ -36,7 +36,15 @@ export async function GET() {
       getSetting(SETTING_KEYS.INSTITUTION_NAME, "YPI Tunas Harapan Ilahi"),
     ]);
 
-    const appUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
+    const fwdHost = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+    const fwdProto = req.headers.get("x-forwarded-proto") || (fwdHost.includes("localhost") ? "http" : "https");
+    const envAppUrl = process.env.NEXTAUTH_URL || "";
+    const appUrl =
+      envAppUrl && !envAppUrl.includes("localhost")
+        ? envAppUrl.replace(/\/+$/, "")
+        : fwdHost
+        ? `${fwdProto}://${fwdHost}`
+        : "http://localhost:3000";
     const googleRedirectUri = `${appUrl}/api/auth/callback/google`;
 
     return NextResponse.json({
@@ -47,10 +55,18 @@ export async function GET() {
         redirectUri: googleRedirectUri,
       },
       googleDrive: {
+        authMode: gdriveConfig.authMode,
         clientEmail: gdriveConfig.clientEmail,
         hasPrivateKey: Boolean(gdriveConfig.privateKey),
         privateKeyMasked: gdriveConfig.privateKey ? MASKED_SECRET : "",
+        oauthClientId: gdriveConfig.oauthClientId,
+        hasOAuthClientSecret: Boolean(gdriveConfig.oauthClientSecret),
+        oauthClientSecretMasked: gdriveConfig.oauthClientSecret ? MASKED_SECRET : "",
+        hasOAuthRefreshToken: Boolean(gdriveConfig.oauthRefreshToken),
+        oauthRefreshTokenMasked: gdriveConfig.oauthRefreshToken ? MASKED_SECRET : "",
         folderId: gdriveConfig.folderId,
+        isOAuthConfigured: gdriveConfig.isOAuthConfigured,
+        isServiceAccountConfigured: gdriveConfig.isServiceAccountConfigured,
         isConfigured: gdriveConfig.isConfigured,
       },
       hrms: {
@@ -122,7 +138,49 @@ export async function POST(req: Request) {
       });
     }
 
-    // 2. Google Drive Yayasan Settings
+    // 2. Google Drive Yayasan Settings (OAuth 2.0 & Service Account)
+    if (body.gdriveAuthMode === "oauth" || body.gdriveAuthMode === "service_account") {
+      settingsToSave.push({
+        key: SETTING_KEYS.GDRIVE_AUTH_MODE,
+        value: body.gdriveAuthMode,
+        group: "GDRIVE",
+      });
+    }
+
+    if (typeof body.gdriveOauthClientId === "string") {
+      settingsToSave.push({
+        key: SETTING_KEYS.GDRIVE_OAUTH_CLIENT_ID,
+        value: body.gdriveOauthClientId.trim(),
+        group: "GDRIVE",
+      });
+    }
+
+    if (
+      typeof body.gdriveOauthClientSecret === "string" &&
+      body.gdriveOauthClientSecret.trim() !== "" &&
+      body.gdriveOauthClientSecret !== MASKED_SECRET
+    ) {
+      settingsToSave.push({
+        key: SETTING_KEYS.GDRIVE_OAUTH_CLIENT_SECRET,
+        value: body.gdriveOauthClientSecret.trim(),
+        group: "GDRIVE",
+        isSecret: true,
+      });
+    }
+
+    if (
+      typeof body.gdriveOauthRefreshToken === "string" &&
+      body.gdriveOauthRefreshToken.trim() !== "" &&
+      body.gdriveOauthRefreshToken !== MASKED_SECRET
+    ) {
+      settingsToSave.push({
+        key: SETTING_KEYS.GDRIVE_OAUTH_REFRESH_TOKEN,
+        value: body.gdriveOauthRefreshToken.trim(),
+        group: "GDRIVE",
+        isSecret: true,
+      });
+    }
+
     if (typeof body.gdriveClientEmail === "string") {
       settingsToSave.push({
         key: SETTING_KEYS.GDRIVE_CLIENT_EMAIL,

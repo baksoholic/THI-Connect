@@ -6,8 +6,12 @@ export const SETTING_KEYS = {
   GOOGLE_CLIENT_SECRET: "GOOGLE_CLIENT_SECRET",
 
   // Google Drive
+  GDRIVE_AUTH_MODE: "GDRIVE_AUTH_MODE", // "oauth" | "service_account"
   GDRIVE_CLIENT_EMAIL: "GDRIVE_CLIENT_EMAIL",
   GDRIVE_PRIVATE_KEY: "GDRIVE_PRIVATE_KEY",
+  GDRIVE_OAUTH_CLIENT_ID: "GDRIVE_OAUTH_CLIENT_ID",
+  GDRIVE_OAUTH_CLIENT_SECRET: "GDRIVE_OAUTH_CLIENT_SECRET",
+  GDRIVE_OAUTH_REFRESH_TOKEN: "GDRIVE_OAUTH_REFRESH_TOKEN",
   GDRIVE_FOLDER_ID: "GDRIVE_FOLDER_ID",
 
   // General Yayasan
@@ -43,22 +47,64 @@ export async function getSetting(key: string, defaultValue: string = ""): Promis
 }
 
 /**
- * Mengambil konfigurasi Google Drive Yayasan aktif
+ * Mengambil konfigurasi Google Drive Yayasan aktif (mendukung OAuth 2.0 Refresh Token & Service Account)
  */
 export async function getGdriveConfig() {
-  const [clientEmail, privateKey, folderId, storageMode] = await Promise.all([
+  const [
+    authModeRaw,
+    clientEmail,
+    privateKey,
+    oauthClientId,
+    oauthClientSecret,
+    oauthRefreshToken,
+    folderId,
+    storageMode,
+  ] = await Promise.all([
+    getSetting(SETTING_KEYS.GDRIVE_AUTH_MODE),
     getSetting(SETTING_KEYS.GDRIVE_CLIENT_EMAIL),
     getSetting(SETTING_KEYS.GDRIVE_PRIVATE_KEY),
+    getSetting(SETTING_KEYS.GDRIVE_OAUTH_CLIENT_ID),
+    getSetting(SETTING_KEYS.GDRIVE_OAUTH_CLIENT_SECRET),
+    getSetting(SETTING_KEYS.GDRIVE_OAUTH_REFRESH_TOKEN),
     getSetting(SETTING_KEYS.GDRIVE_FOLDER_ID),
     getSetting(SETTING_KEYS.STORAGE_MODE, "auto"),
   ]);
 
+  const cleanFolderId = folderId.trim();
+  const isOAuthConfigured = Boolean(
+    oauthClientId.trim() &&
+      oauthClientSecret.trim() &&
+      oauthRefreshToken.trim() &&
+      cleanFolderId
+  );
+  const isServiceAccountConfigured = Boolean(
+    clientEmail.trim() && privateKey.trim() && cleanFolderId
+  );
+
+  let authMode: "oauth" | "service_account" = "oauth";
+  if (authModeRaw === "service_account" || authModeRaw === "oauth") {
+    authMode = authModeRaw;
+  } else if (isOAuthConfigured) {
+    authMode = "oauth";
+  } else if (isServiceAccountConfigured) {
+    authMode = "service_account";
+  }
+
+  const isConfigured =
+    authMode === "oauth" ? isOAuthConfigured : isServiceAccountConfigured;
+
   return {
+    authMode,
     clientEmail: clientEmail.trim(),
     privateKey: privateKey.trim().replace(/\\n/g, "\n"),
-    folderId: folderId.trim(),
+    oauthClientId: oauthClientId.trim(),
+    oauthClientSecret: oauthClientSecret.trim(),
+    oauthRefreshToken: oauthRefreshToken.trim(),
+    folderId: cleanFolderId,
     storageMode,
-    isConfigured: Boolean(clientEmail.trim() && privateKey.trim() && folderId.trim()),
+    isOAuthConfigured,
+    isServiceAccountConfigured,
+    isConfigured,
   };
 }
 

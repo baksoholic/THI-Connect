@@ -20,17 +20,29 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const { clientEmail, privateKey, folderId } = body;
-
-    // Filter jika placeholder masked dikirimkan, abaikan agar memakai nilai tersimpan
-    const cleanPrivateKey =
-      privateKey && !privateKey.includes("••••") ? privateKey : undefined;
-
-    const result = await testGoogleDriveConnection(
+    const {
+      authMode,
       clientEmail,
-      cleanPrivateKey,
-      folderId
-    );
+      privateKey,
+      oauthClientId,
+      oauthClientSecret,
+      oauthRefreshToken,
+      folderId,
+    } = body;
+
+    // Filter placeholder masked agar memakai nilai tersimpan di database
+    const clean = (val?: string) =>
+      val && !val.includes("••••") ? val : undefined;
+
+    const result = await testGoogleDriveConnection({
+      authMode,
+      clientEmail,
+      privateKey: clean(privateKey),
+      oauthClientId,
+      oauthClientSecret: clean(oauthClientSecret),
+      oauthRefreshToken: clean(oauthRefreshToken),
+      folderId,
+    });
 
     return NextResponse.json(result);
   } catch (error: any) {

@@ -9,10 +9,21 @@ export interface UploadResult {
   webViewLink: string;
   downloadLink: string;
   isCloudStorage: boolean;
+  storageNote?: string;
+}
+
+export interface TestDriveParams {
+  authMode?: "oauth" | "service_account";
+  clientEmail?: string;
+  privateKey?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthRefreshToken?: string;
+  folderId?: string;
 }
 
 /**
- * Mendapatkan authenticated Google Drive client
+ * Mendapatkan authenticated Google Drive client via Service Account
  */
 export function getDriveClient(clientEmail: string, privateKey: string) {
   const auth = new google.auth.GoogleAuth({
@@ -27,30 +38,74 @@ export function getDriveClient(clientEmail: string, privateKey: string) {
 }
 
 /**
- * Menguji koneksi Google Drive Service Account dan akses ke Folder Yayasan
+ * Mendapatkan authenticated Google Drive client via OAuth 2.0 Refresh Token
+ * (Otomatis me-refresh access token setiap kali request dijalankan)
  */
-export async function testGoogleDriveConnection(
-  customEmail?: string,
-  customPrivateKey?: string,
-  customFolderId?: string
+export function getDriveClientFromOAuth(
+  clientId: string,
+  clientSecret: string,
+  refreshToken: string
 ) {
+  const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
+  oauth2Client.setCredentials({ refresh_token: refreshToken });
+  return google.drive({ version: "v3", auth: oauth2Client });
+}
+
+/**
+ * Menguji koneksi Google Drive (OAuth 2.0 Refresh Token atau Service Account) & izin tulis ke Folder Yayasan
+ */
+export async function testGoogleDriveConnection(params: TestDriveParams = {}) {
   try {
     const config = await getGdriveConfig();
 
-    const clientEmail = customEmail || config.clientEmail;
-    const privateKey = customPrivateKey || config.privateKey;
-    const folderId = customFolderId || config.folderId;
+    const authMode = params.authMode || config.authMode;
+    const folderId = (params.folderId || config.folderId || "").trim();
 
-    if (!clientEmail || !privateKey || !folderId) {
+    if (!folderId) {
       return {
         success: false,
-        message: "Kredensial Service Account atau ID Folder Google Drive belum lengkap.",
+        message: "ID Folder Google Drive Yayasan wajib diisi.",
       };
     }
 
-    const drive = getDriveClient(clientEmail, privateKey);
+    let drive;
+    let accountIdentity = "";
 
-    // 1. Uji akses informasi folder
+    if (authMode === "oauth") {
+      const oauthClientId = (params.oauthClientId || config.oauthClientId || "").trim();
+      const oauthClientSecret = (params.oauthClientSecret || config.oauthClientSecret || "").trim();
+      const oauthRefreshToken = (params.oauthRefreshToken || config.oauthRefreshToken || "").trim();
+
+      if (!oauthClientId || !oauthClientSecret || !oauthRefreshToken) {
+        return {
+          success: false,
+          message:
+            "Kredensial OAuth 2.0 (Client ID, Client Secret, dan Refresh Token) belum lengkap.",
+        };
+      }
+
+      drive = getDriveClientFromOAuth(oauthClientId, oauthClientSecret, oauthRefreshToken);
+      const aboutRes = await drive.about.get({ fields: "user(emailAddress,displayName)" });
+      accountIdentity =
+        aboutRes.data.user?.emailAddress || aboutRes.data.user?.displayName || "Akun Google OAuth";
+    } else {
+      const clientEmail = (params.clientEmail || config.clientEmail || "").trim();
+      const privateKey = (params.privateKey || config.privateKey || "")
+        .trim()
+        .replace(/\\n/g, "\n");
+
+      if (!clientEmail || !privateKey) {
+        return {
+          success: false,
+          message: "Kredensial Service Account (Email & Private Key) belum lengkap.",
+        };
+      }
+
+      drive = getDriveClient(clientEmail, privateKey);
+      accountIdentity = clientEmail;
+    }
+
+    // 1. Uji akses baca folder target
     const folderRes = await drive.files.get({
       fileId: folderId,
       fields: "id, name, mimeType, capabilities",
@@ -59,7 +114,7 @@ export async function testGoogleDriveConnection(
 
     const folderName = folderRes.data.name || "Unnamed Folder";
 
-    // 2. Uji kemampuan upload (write test) ke folder tersebut agar terdeteksi jika Service Account tidak punya kuota My Drive
+    // 2. Uji kemampuan upload (write test) & langsung hapus file uji
     try {
       const probeStream = new Readable();
       probeStream.push("thi-connect-probe");
@@ -79,14 +134,16 @@ export async function testGoogleDriveConnection(
       });
 
       if (probeFile.data.id) {
-        await drive.files.delete({ fileId: probeFile.data.id, supportsAllDrives: true }).catch(() => {});
+        await drive.files
+          .delete({ fileId: probeFile.data.id, supportsAllDrives: true })
+          .catch(() => {});
       }
     } catch (writeErr: any) {
       const msg = writeErr?.message || "";
       if (msg.includes("storageQuota") || msg.includes("do not have storage quota")) {
         return {
           success: false,
-          message: `Folder "${folderName}" ditemukan, TETAPI Service Account Google tidak memiliki kuota penyimpanan di My Drive pribadi. Gunakan Shared Drive (Drive Bersama) di Google Workspace dan tambahkan Service Account sebagai Pengelola Konten, jika tidak file akan otomatis disimpan ke penyimpanan lokal server.`,
+          message: `Folder "${folderName}" ditemukan, TETAPI Service Account Google tidak memiliki kuota penyimpanan di My Drive pribadi (@gmail.com). Gunakan mode "OAuth 2.0 (Refresh Token)" untuk memakai kuota akun Google Drive 2 TB Anda, atau gunakan Shared Drive (Drive Bersama) di Google Workspace.`,
         };
       }
       return {
@@ -97,9 +154,9 @@ export async function testGoogleDriveConnection(
 
     return {
       success: true,
-      message: `Koneksi & izin upload berhasil! Terhubung penuh ke folder "${folderName}" (${folderId}).`,
+      message: `Koneksi (${authMode === "oauth" ? "OAuth 2.0" : "Service Account"}) & izin upload berhasil! Terhubung ke folder "${folderName}" (${folderId}) sebagai ${accountIdentity}.`,
       folderName,
-      accountEmail: clientEmail,
+      accountEmail: accountIdentity,
     };
   } catch (error: any) {
     console.error("Uji koneksi Google Drive gagal:", error);
@@ -107,10 +164,13 @@ export async function testGoogleDriveConnection(
 
     if (errorMessage.includes("invalid_grant")) {
       errorMessage =
-        "Kunci privat (Private Key) tidak valid atau formatnya rusak. Pastikan menyertakan -----BEGIN PRIVATE KEY----- dan -----END PRIVATE KEY-----.";
+        "Token atau Private Key tidak valid / kedaluwarsa (invalid_grant). Periksa kembali Refresh Token OAuth 2.0 atau format Private Key Service Account.";
+    } else if (errorMessage.includes("invalid_client")) {
+      errorMessage =
+        "Google OAuth Client ID atau Client Secret tidak valid (invalid_client).";
     } else if (errorMessage.includes("File not found")) {
       errorMessage =
-        "Folder ID tidak ditemukan atau Service Account belum diberi akses 'Editor' pada folder tersebut di Google Drive.";
+        "Folder ID tidak ditemukan atau akun Google / Service Account belum diberi akses 'Editor' pada folder tersebut.";
     }
 
     return {
@@ -121,8 +181,8 @@ export async function testGoogleDriveConnection(
 }
 
 /**
- * Upload dokumen ke Google Drive Yayasan via Service Account.
- * Menyediakan fallback penyimpanan lokal otomatis jika kredensial belum diisi.
+ * Upload dokumen ke Google Drive Yayasan (OAuth 2.0 Refresh Token atau Service Account).
+ * Menyediakan fallback penyimpanan lokal otomatis jika kredensial belum diisi atau gagal.
  */
 export async function uploadDocumentToStorage(
   fileBuffer: Buffer,
@@ -131,10 +191,16 @@ export async function uploadDocumentToStorage(
 ): Promise<UploadResult> {
   const config = await getGdriveConfig();
 
-  // 1. Jika Service Account Google Drive terkonfigurasi, unggah ke Google Drive
   if (config.isConfigured) {
     try {
-      const drive = getDriveClient(config.clientEmail, config.privateKey);
+      const drive =
+        config.authMode === "oauth"
+          ? getDriveClientFromOAuth(
+              config.oauthClientId,
+              config.oauthClientSecret,
+              config.oauthRefreshToken
+            )
+          : getDriveClient(config.clientEmail, config.privateKey);
 
       const stream = new Readable();
       stream.push(fileBuffer);
@@ -177,15 +243,15 @@ export async function uploadDocumentToStorage(
           `https://drive.google.com/uc?id=${response.data.id}&export=download`,
         isCloudStorage: true,
       };
-    } catch (gdriveError) {
+    } catch (gdriveError: any) {
       console.error(
-        "Gagal mengunggah ke Google Drive API, beralih ke local storage:",
-        gdriveError
+        `Gagal mengunggah ke Google Drive API (mode: ${config.authMode}), beralih ke local storage:`,
+        gdriveError?.message || gdriveError
       );
     }
   }
 
-  // 2. Fallback: Simpan ke folder public/uploads untuk kemudahan pengujian lokal
+  // Fallback: Simpan ke folder public/uploads dan sajikan melalui /api/uploads/...
   const uploadDir = path.join(process.cwd(), "public", "uploads");
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
@@ -202,5 +268,8 @@ export async function uploadDocumentToStorage(
     webViewLink: relativeUrl,
     downloadLink: relativeUrl,
     isCloudStorage: false,
+    storageNote: config.isConfigured
+      ? "Upload ke Google Drive gagal, file disimpan di penyimpanan lokal server."
+      : "Google Drive belum dikonfigurasi, file disimpan di penyimpanan lokal server.",
   };
 }

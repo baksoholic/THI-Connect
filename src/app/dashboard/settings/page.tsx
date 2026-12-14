@@ -25,6 +25,10 @@ export default function SettingsPage() {
   const user = session?.user as SessionUser | undefined;
 
   // Form states - Google Drive
+  const [gdriveAuthMode, setGdriveAuthMode] = useState<"oauth" | "service_account">("oauth");
+  const [gdriveOauthClientId, setGdriveOauthClientId] = useState("");
+  const [gdriveOauthClientSecret, setGdriveOauthClientSecret] = useState("");
+  const [gdriveOauthRefreshToken, setGdriveOauthRefreshToken] = useState("");
   const [gdriveClientEmail, setGdriveClientEmail] = useState("");
   const [gdrivePrivateKey, setGdrivePrivateKey] = useState("");
   const [gdriveFolderId, setGdriveFolderId] = useState("");
@@ -71,6 +75,10 @@ export default function SettingsPage() {
         setGoogleClientSecret(data.googleOAuth?.clientSecretMasked || "");
         setRedirectUri(data.googleOAuth?.redirectUri || "");
 
+        setGdriveAuthMode(data.googleDrive?.authMode === "service_account" ? "service_account" : "oauth");
+        setGdriveOauthClientId(data.googleDrive?.oauthClientId || "");
+        setGdriveOauthClientSecret(data.googleDrive?.oauthClientSecretMasked || "");
+        setGdriveOauthRefreshToken(data.googleDrive?.oauthRefreshTokenMasked || "");
         setGdriveClientEmail(data.googleDrive?.clientEmail || "");
         setGdrivePrivateKey(data.googleDrive?.privateKeyMasked || "");
         setGdriveFolderId(data.googleDrive?.folderId || "");
@@ -125,6 +133,10 @@ export default function SettingsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          authMode: gdriveAuthMode,
+          oauthClientId: gdriveOauthClientId,
+          oauthClientSecret: gdriveOauthClientSecret,
+          oauthRefreshToken: gdriveOauthRefreshToken,
           clientEmail: gdriveClientEmail,
           privateKey: gdrivePrivateKey,
           folderId: gdriveFolderId,
@@ -156,6 +168,10 @@ export default function SettingsPage() {
         body: JSON.stringify({
           googleClientId,
           googleClientSecret,
+          gdriveAuthMode,
+          gdriveOauthClientId,
+          gdriveOauthClientSecret,
+          gdriveOauthRefreshToken,
           gdriveClientEmail,
           gdrivePrivateKey,
           gdriveFolderId,
@@ -257,39 +273,134 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* Form Inputs Google Drive */}
+        {/* Mode Autentikasi Google Drive */}
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Google Cloud Service Account Email
+            <label className="block text-xs font-semibold text-gray-700 mb-2">
+              Metode Autentikasi Google Drive
             </label>
-            <input
-              type="email"
-              placeholder="contoh: drive-service@proyek-yayasan.iam.gserviceaccount.com"
-              value={gdriveClientEmail}
-              onChange={(e) => setGdriveClientEmail(e.target.value)}
-              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
-            />
-            <span className="text-[11px] text-gray-400 mt-1 block">
-              Email service account yang dibuat pada Google Cloud Console.
-            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setGdriveAuthMode("oauth");
+                  setTestResult(null);
+                }}
+                className={`p-3 rounded-2xl border text-left transition-all ${
+                  gdriveAuthMode === "oauth"
+                    ? "bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500"
+                    : "bg-white border-gray-200 hover:border-gray-300"
+                }`}
+              >
+                <p className="text-xs font-bold text-gray-900">
+                  OAuth 2.0 Refresh Token (Direkomendasikan)
+                </p>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Memakai kuota penyimpanan akun @gmail.com / Google One 2 TB secara langsung.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setGdriveAuthMode("service_account");
+                  setTestResult(null);
+                }}
+                className={`p-3 rounded-2xl border text-left transition-all ${
+                  gdriveAuthMode === "service_account"
+                    ? "bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500"
+                    : "bg-white border-gray-200 hover:border-gray-300"
+                }`}
+              >
+                <p className="text-xs font-bold text-gray-900">
+                  Service Account (JSON Key)
+                </p>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Khusus untuk Shared Drive (Drive Bersama) pada Google Workspace.
+                </p>
+              </button>
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Service Account Private Key (Kunci Privat JSON/PEM)
-            </label>
-            <textarea
-              rows={4}
-              placeholder="-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC...\n-----END PRIVATE KEY-----"
-              value={gdrivePrivateKey}
-              onChange={(e) => setGdrivePrivateKey(e.target.value)}
-              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
-            />
-            <span className="text-[11px] text-gray-400 mt-1 block">
-              Salin nilai <code>private_key</code> dari file JSON Service Account yang Anda unduh.
-            </span>
-          </div>
+          {gdriveAuthMode === "oauth" ? (
+            <div className="space-y-4 p-4 rounded-2xl bg-slate-50/70 border border-slate-200">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  OAuth 2.0 Client ID (Google Drive Storage)
+                </label>
+                <input
+                  type="text"
+                  placeholder="contoh: 1234567890-abcdef.apps.googleusercontent.com"
+                  value={gdriveOauthClientId}
+                  onChange={(e) => setGdriveOauthClientId(e.target.value)}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  OAuth 2.0 Client Secret
+                </label>
+                <input
+                  type="password"
+                  placeholder="••••••••••••••••"
+                  value={gdriveOauthClientSecret}
+                  onChange={(e) => setGdriveOauthClientSecret(e.target.value)}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  OAuth 2.0 Refresh Token
+                </label>
+                <input
+                  type="password"
+                  placeholder="1//04..."
+                  value={gdriveOauthRefreshToken}
+                  onChange={(e) => setGdriveOauthRefreshToken(e.target.value)}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                />
+                <span className="text-[11px] text-gray-400 mt-1 block">
+                  Dapatkan Refresh Token melalui Google OAuth 2.0 Playground (<code>https://developers.google.com/oauthplayground</code>) dengan scope <code>https://www.googleapis.com/auth/drive</code> menggunakan akun Gmail pemilik folder Yayasan. Biarkan simbol titik jika tidak ingin mengubah token tersimpan.
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4 p-4 rounded-2xl bg-slate-50/70 border border-slate-200">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Google Cloud Service Account Email
+                </label>
+                <input
+                  type="email"
+                  placeholder="contoh: drive-service@proyek-yayasan.iam.gserviceaccount.com"
+                  value={gdriveClientEmail}
+                  onChange={(e) => setGdriveClientEmail(e.target.value)}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                />
+                <span className="text-[11px] text-gray-400 mt-1 block">
+                  Email service account yang dibuat pada Google Cloud Console.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Service Account Private Key (Kunci Privat JSON/PEM)
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder="-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC...\n-----END PRIVATE KEY-----"
+                  value={gdrivePrivateKey}
+                  onChange={(e) => setGdrivePrivateKey(e.target.value)}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                />
+                <span className="text-[11px] text-gray-400 mt-1 block">
+                  Salin nilai <code>private_key</code> dari file JSON Service Account yang Anda unduh.
+                </span>
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
