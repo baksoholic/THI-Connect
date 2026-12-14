@@ -30,10 +30,14 @@ export default function KpiMonitoringPage() {
   const [units, setUnits] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Filters
+  // Filters & Sorting
   const [periodId, setPeriodId] = useState("");
   const [quarter, setQuarter] = useState(1);
+  const [bidangFilter, setBidangFilter] = useState("");
   const [unitFilter, setUnitFilter] = useState("");
+  const [perspectiveFilter, setPerspectiveFilter] = useState("");
+  const [perspectives, setPerspectives] = useState<any[]>([]);
+  const [sortBy, setSortBy] = useState<"code_asc" | "achievement_asc" | "achievement_desc">("code_asc");
   const [search, setSearch] = useState("");
 
   // Modal Input Realisasi
@@ -60,6 +64,7 @@ export default function KpiMonitoringPage() {
         const active = pList.find((p: any) => p.isActive) || pList[0];
         if (active) setPeriodId(active.id);
         setUnits(oRes.units || []);
+        setPerspectives(oRes.perspectives || []);
       })
       .catch(console.error);
   }, []);
@@ -69,7 +74,9 @@ export default function KpiMonitoringPage() {
     setIsLoading(true);
     try {
       const params = new URLSearchParams({ periodId });
+      if (bidangFilter) params.set("bidangId", bidangFilter);
       if (unitFilter) params.set("unitId", unitFilter);
+      if (perspectiveFilter) params.set("perspectiveId", perspectiveFilter);
       if (search) params.set("search", search);
 
       const res = await fetch(`/api/kpi/indicators?${params.toString()}`);
@@ -82,7 +89,7 @@ export default function KpiMonitoringPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [periodId, unitFilter, search]);
+  }, [periodId, bidangFilter, unitFilter, perspectiveFilter, search]);
 
   useEffect(() => {
     fetchIndicators();
@@ -93,6 +100,18 @@ export default function KpiMonitoringPage() {
   const isYayasan = user.role === "YAYASAN";
   const isSuperadmin = user.role === "SUPERADMIN";
   const isReviewer = user.role === "REVIEWER";
+
+  const bidangOptions = units.filter((u) => u.category === "BIDANG" || u.category === "SATGAS");
+  const unitOptions = units.filter((u) => u.category === "UNIT");
+
+  const sortedIndicators = [...indicators].sort((a, b) => {
+    if (sortBy === "code_asc") return String(a.code).localeCompare(String(b.code));
+    const ra = a.realizations?.find((item: any) => item.quarter === quarter);
+    const rb = b.realizations?.find((item: any) => item.quarter === quarter);
+    const pctA = ra && ra.realizationValue !== null && ra.realizationValue !== undefined ? ra.achievementPct : -1;
+    const pctB = rb && rb.realizationValue !== null && rb.realizationValue !== undefined ? rb.achievementPct : -1;
+    return sortBy === "achievement_asc" ? pctA - pctB : pctB - pctA;
+  });
 
   const openEditModal = (ind: any) => {
     const r = ind.realizations?.find((item: any) => item.quarter === quarter);
@@ -168,7 +187,7 @@ export default function KpiMonitoringPage() {
   };
 
   const buildExportRows = () => {
-    return indicators.map((ind, idx) => {
+    return sortedIndicators.map((ind, idx) => {
       const r = ind.realizations?.find((item: any) => item.quarter === quarter);
       const targetMap: Record<number, number> = {
         1: ind.q1Target || ind.annualTarget,
@@ -302,16 +321,52 @@ export default function KpiMonitoringPage() {
           </select>
 
           <select
+            value={bidangFilter}
+            onChange={(e) => setBidangFilter(e.target.value)}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
+          >
+            <option value="">Semua Bidang</option>
+            {bidangOptions.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+
+          <select
             value={unitFilter}
             onChange={(e) => setUnitFilter(e.target.value)}
             className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
           >
-            <option value="">Semua Unit / Bidang</option>
-            {units.map((u) => (
+            <option value="">Semua Unit</option>
+            {unitOptions.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.name}
               </option>
             ))}
+          </select>
+
+          <select
+            value={perspectiveFilter}
+            onChange={(e) => setPerspectiveFilter(e.target.value)}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
+          >
+            <option value="">Semua Perspektif</option>
+            {perspectives.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "code_asc" | "achievement_asc" | "achievement_desc")}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 font-medium outline-none focus:ring-2 focus:ring-[#005929]"
+          >
+            <option value="code_asc">Urut: Kode KPI</option>
+            <option value="achievement_asc">Capaian Terendah → Tertinggi</option>
+            <option value="achievement_desc">Capaian Tertinggi → Terendah</option>
           </select>
         </div>
 
@@ -353,14 +408,14 @@ export default function KpiMonitoringPage() {
                     Memuat data monitoring KPI...
                   </td>
                 </tr>
-              ) : indicators.length === 0 ? (
+              ) : sortedIndicators.length === 0 ? (
                 <tr>
                   <td colSpan={11} className="px-4 py-10 text-center text-gray-400">
                     Belum ada indikator KPI untuk filter yang dipilih.
                   </td>
                 </tr>
               ) : (
-                indicators.map((ind, idx) => {
+                sortedIndicators.map((ind, idx) => {
                   const r = ind.realizations?.find((item: any) => item.quarter === quarter);
                   const targetMap: Record<number, number> = {
                     1: ind.q1Target || ind.annualTarget,

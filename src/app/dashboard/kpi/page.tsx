@@ -398,16 +398,16 @@ export default function KpiExecutiveDashboardPage() {
         </div>
       </div>
 
-      {/* Row 3: 8 Strategic Perspectives Alignment */}
+      {/* Row 3: 4 Balanced Scorecard Perspectives */}
       <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
           <div>
             <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
               <Layers className="w-4 h-4 text-[#005929]" />
-              Kontribusi 8 Perspektif Strategis (Strategic Alignment)
+              Kontribusi 4 Perspektif Balanced Scorecard
             </h3>
             <p className="text-[11px] text-gray-500">
-              Roadmap 2035 &rarr; STA &rarr; ETBSC &rarr; ATP Bidang &rarr; ATP Unit &rarr; KPI
+              Financial &bull; Customer &bull; Internal Process &bull; Learn &amp; Growth
             </p>
           </div>
         </div>

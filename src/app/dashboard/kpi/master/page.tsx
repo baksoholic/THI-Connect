@@ -29,6 +29,11 @@ export default function KpiMasterDataPage() {
   const [categories, setCategories] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [periodId, setPeriodId] = useState("");
+  const [bidangFilter, setBidangFilter] = useState("");
+  const [unitFilter, setUnitFilter] = useState("");
+  const [perspectiveFilter, setPerspectiveFilter] = useState("");
+  const [sortBy, setSortBy] = useState<"code_asc" | "achievement_asc" | "achievement_desc">("code_asc");
+  const [searchFilter, setSearchFilter] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
   // Modal Form
@@ -81,7 +86,13 @@ export default function KpiMasterDataPage() {
     if (!periodId) return;
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/kpi/indicators?periodId=${periodId}`);
+      const params = new URLSearchParams({ periodId });
+      if (bidangFilter) params.set("bidangId", bidangFilter);
+      if (unitFilter) params.set("unitId", unitFilter);
+      if (perspectiveFilter) params.set("perspectiveId", perspectiveFilter);
+      if (searchFilter) params.set("search", searchFilter);
+
+      const res = await fetch(`/api/kpi/indicators?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
         setIndicators(json.data || []);
@@ -92,7 +103,7 @@ export default function KpiMasterDataPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [periodId]);
+  }, [periodId, bidangFilter, unitFilter, perspectiveFilter, searchFilter]);
 
   useEffect(() => {
     fetchIndicators();
@@ -261,6 +272,21 @@ export default function KpiMasterDataPage() {
   const bidangList = units.filter((u) => u.category === "BIDANG" || u.category === "SATGAS");
   const unitList = units.filter((u) => u.category === "UNIT" || u.category === "YAYASAN");
 
+  const getLatestAchievement = (ind: any) => {
+    const filled = (ind.realizations || []).filter(
+      (r: any) => r.realizationValue !== null && r.realizationValue !== undefined
+    );
+    if (filled.length === 0) return -1;
+    return filled[filled.length - 1].achievementPct ?? 0;
+  };
+
+  const sortedIndicators = [...indicators].sort((a, b) => {
+    if (sortBy === "code_asc") return String(a.code).localeCompare(String(b.code));
+    const pctA = getLatestAchievement(a);
+    const pctB = getLatestAchievement(b);
+    return sortBy === "achievement_asc" ? pctA - pctB : pctB - pctA;
+  });
+
   return (
     <div className="space-y-6 pb-10">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -342,7 +368,69 @@ export default function KpiMasterDataPage() {
               : "(Perhatian: Total bobot idealnya berjumlah 100%)"}
           </span>
         </div>
-        <span className="text-[11px] font-mono">{indicators.length} Indikator</span>
+        <span className="text-[11px] font-mono">{sortedIndicators.length} Indikator</span>
+      </div>
+
+      {/* Filter & Sort Bar Master KPI */}
+      <div className="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-sm flex flex-wrap gap-2.5 items-center justify-between">
+        <div className="flex flex-wrap gap-2 items-center">
+          <select
+            value={bidangFilter}
+            onChange={(e) => setBidangFilter(e.target.value)}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
+          >
+            <option value="">Semua Bidang</option>
+            {bidangList.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={unitFilter}
+            onChange={(e) => setUnitFilter(e.target.value)}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
+          >
+            <option value="">Semua Unit</option>
+            {unitList.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={perspectiveFilter}
+            onChange={(e) => setPerspectiveFilter(e.target.value)}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
+          >
+            <option value="">Semua Perspektif</option>
+            {perspectives.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "code_asc" | "achievement_asc" | "achievement_desc")}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 font-medium outline-none focus:ring-2 focus:ring-[#005929]"
+          >
+            <option value="code_asc">Urut: Kode KPI</option>
+            <option value="achievement_asc">Capaian Terendah → Tertinggi</option>
+            <option value="achievement_desc">Capaian Tertinggi → Terendah</option>
+          </select>
+        </div>
+
+        <input
+          type="text"
+          placeholder="Cari kode / nama indikator..."
+          value={searchFilter}
+          onChange={(e) => setSearchFilter(e.target.value)}
+          className="text-xs px-3 py-2 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-[#005929] w-full sm:w-60"
+        />
       </div>
 
       {/* Table */}
@@ -368,7 +456,7 @@ export default function KpiMasterDataPage() {
                   </td>
                 </tr>
               ) : (
-                indicators.map((ind) => (
+                sortedIndicators.map((ind) => (
                   <tr key={ind.id} className="hover:bg-gray-50/70">
                     <td className="px-4 py-3.5 font-mono font-bold text-[#005929] whitespace-nowrap">
                       {ind.code}

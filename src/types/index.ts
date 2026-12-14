@@ -64,6 +64,8 @@ export interface DocumentItem {
     id: string;
     code: string;
     name: string;
+    category?: string;
+    parentId?: string | null;
   };
   accesses?: Array<{
     id: string;

@@ -69,7 +69,7 @@ export async function GET(req: Request) {
       include: {
         uploader: { select: { id: true, name: true, email: true } },
         approver: { select: { id: true, name: true } },
-        unit: { select: { id: true, code: true, name: true } },
+        unit: { select: { id: true, code: true, name: true, category: true, parentId: true } },
         accesses: {
           include: {
             user: { select: { id: true, name: true, email: true } },

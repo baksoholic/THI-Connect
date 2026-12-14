@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FileText,
   ExternalLink,
@@ -11,6 +11,10 @@ import {
   CheckCheck,
   Search,
   Filter,
+  MessageSquare,
+  ArrowUpDown,
+  X,
+  XCircle,
 } from "lucide-react";
 import { DocumentItem, SessionUser } from "@/types";
 import AssignAccessModal from "./AssignAccessModal";
@@ -31,29 +35,67 @@ export default function DocumentTable({
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
+  const [selectedBidang, setSelectedBidang] = useState("");
+  const [selectedUnit, setSelectedUnit] = useState("");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [orgUnits, setOrgUnits] = useState<Array<{ id: string; code: string; name: string; category: string; parentId?: string | null }>>([]);
+
   const [assigningDoc, setAssigningDoc] = useState<DocumentItem | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  // Modal Komentar Approval (Approve / Reject)
+  const [approvalModal, setApprovalModal] = useState<{
+    doc: DocumentItem;
+    action: "APPROVE" | "REJECT";
+  } | null>(null);
+  const [approvalComment, setApprovalComment] = useState("");
+
+  // Modal Detail Riwayat & Komentar Approval
+  const [commentDetailDoc, setCommentDetailDoc] = useState<DocumentItem | null>(null);
+
+  useEffect(() => {
+    fetch("/api/kpi/organization")
+      .then((r) => (r.ok ? r.json() : { units: [] }))
+      .then((res) => setOrgUnits(res.units || []))
+      .catch(() => {});
+  }, []);
 
   const isSuperadmin = user.role === "SUPERADMIN";
   const isYayasan = user.role === "YAYASAN";
   const isKepala = user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG";
 
-  // Filter Dokumen Client-Side
-  const filtered = documents.filter((doc) => {
-    const matchSearch =
-      search === "" ||
-      doc.title.toLowerCase().includes(search.toLowerCase()) ||
-      doc.documentNumber.toLowerCase().includes(search.toLowerCase()) ||
-      doc.storedFilename.toLowerCase().includes(search.toLowerCase()) ||
-      doc.unit?.name.toLowerCase().includes(search.toLowerCase());
+  const bidangOptions = orgUnits.filter((u) => u.category === "BIDANG" || u.category === "SATGAS");
+  const unitOptions = orgUnits.filter((u) => u.category === "UNIT");
 
-    const matchCategory =
-      selectedCategory === "" || doc.category === selectedCategory;
+  // Filter & Sort Dokumen Client-Side
+  const filtered = documents
+    .filter((doc) => {
+      const matchSearch =
+        search === "" ||
+        doc.title.toLowerCase().includes(search.toLowerCase()) ||
+        doc.documentNumber.toLowerCase().includes(search.toLowerCase()) ||
+        doc.storedFilename.toLowerCase().includes(search.toLowerCase()) ||
+        doc.unit?.name.toLowerCase().includes(search.toLowerCase());
 
-    const matchStatus = selectedStatus === "" || doc.status === selectedStatus;
+      const matchCategory =
+        selectedCategory === "" || doc.category === selectedCategory;
 
-    return matchSearch && matchCategory && matchStatus;
-  });
+      const matchStatus = selectedStatus === "" || doc.status === selectedStatus;
+
+      const matchBidang =
+        selectedBidang === "" ||
+        doc.unitId === selectedBidang ||
+        doc.unit?.parentId === selectedBidang;
+
+      const matchUnit = selectedUnit === "" || doc.unitId === selectedUnit;
+
+      return matchSearch && matchCategory && matchStatus && matchBidang && matchUnit;
+    })
+    .sort((a, b) => {
+      const timeA = new Date(a.createdAt).getTime();
+      const timeB = new Date(b.createdAt).getTime();
+      return sortOrder === "oldest" ? timeA - timeB : timeB - timeA;
+    });
 
   // Handler: Tandai Telah Diterima (Kepala Unit/Bidang)
   const handleMarkReceived = async (docId: string) => {
@@ -94,27 +136,40 @@ export default function DocumentTable({
     }
   };
 
-  // Handler: Approve / Reject Dokumen (Superadmin / Yayasan / Kabid sesuai tahap)
-  const handleApprove = async (docId: string, action: "APPROVE" | "REJECT" = "APPROVE") => {
-    const notes = prompt(
-      action === "REJECT"
-        ? "Masukkan alasan penolakan:"
-        : "Masukkan catatan persetujuan Yayasan (opsional):"
-    );
-    if (notes === null) return; // Batal klik
+  // Handler: Buka Modal Approve / Reject dengan Komentar
+  const openApprovalModal = (doc: DocumentItem, action: "APPROVE" | "REJECT") => {
+    setApprovalComment("");
+    setApprovalModal({ doc, action });
+  };
 
-    setActionLoadingId(docId);
+  // Handler: Submit Approve / Reject Dokumen (Superadmin / Yayasan / Kabid sesuai tahap)
+  const submitApprovalAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!approvalModal) return;
+
+    const { doc, action } = approvalModal;
+    if (action === "REJECT" && !approvalComment.trim()) {
+      alert("Mohon masukkan alasan/komentar penolakan dokumen.");
+      return;
+    }
+
+    setActionLoadingId(doc.id);
     try {
-      const res = await fetch(`/api/documents/${docId}/approve`, {
+      const res = await fetch(`/api/documents/${doc.id}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes, action }),
+        body: JSON.stringify({ notes: approvalComment.trim(), action }),
       });
       const data = await res.json();
-      if (!res.ok) alert(data.message || "Gagal memproses persetujuan.");
-      onRefresh();
-    } catch (e) {
-      console.error(e);
+      if (!res.ok) {
+        alert(data.message || "Gagal memproses persetujuan.");
+      } else {
+        setApprovalModal(null);
+        setApprovalComment("");
+        onRefresh();
+      }
+    } catch (err) {
+      console.error(err);
       alert("Terjadi kesalahan.");
     } finally {
       setActionLoadingId(null);
@@ -123,44 +178,86 @@ export default function DocumentTable({
 
   return (
     <div className="space-y-4">
-      {/* Bar Pencarian & Filter */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Cari nomor surat, judul, atau unit..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
-        </div>
+      {/* Bar Pencarian, Filter & Sort */}
+      <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col gap-3">
+        <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
+          <div className="relative w-full md:w-80">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Cari nomor surat, judul, atau unit..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <Filter className="w-4 h-4 text-gray-400" />
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-          >
-            <option value="">Semua Kategori</option>
-            <option value="SURAT_MASUK">Surat Masuk</option>
-            <option value="SURAT_KELUAR">Surat Keluar</option>
-            <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
-            <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
-            <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
-            <option value="PROPOSAL">Proposal</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <Filter className="w-4 h-4 text-gray-400 hidden sm:block" />
+            <select
+              value={selectedBidang}
+              onChange={(e) => setSelectedBidang(e.target.value)}
+              className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+            >
+              <option value="">Semua Bidang</option>
+              {bidangOptions.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
 
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-          >
-            <option value="">Semua Status</option>
-            <option value="SUBMITTED">Menunggu Persetujuan</option>
-            <option value="APPROVED">Disetujui Yayasan</option>
-          </select>
+            <select
+              value={selectedUnit}
+              onChange={(e) => setSelectedUnit(e.target.value)}
+              className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+            >
+              <option value="">Semua Unit</option>
+              {unitOptions.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+            >
+              <option value="">Semua Kategori</option>
+              <option value="SURAT_MASUK">Surat Masuk</option>
+              <option value="SURAT_KELUAR">Surat Keluar</option>
+              <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
+              <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
+              <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
+              <option value="PROPOSAL">Proposal</option>
+            </select>
+
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+            >
+              <option value="">Semua Status</option>
+              <option value="SUBMITTED">Menunggu Persetujuan</option>
+              <option value="IN_REVIEW">Proses Approval</option>
+              <option value="APPROVED">Disetujui Yayasan</option>
+              <option value="REJECTED">Ditolak</option>
+            </select>
+
+            <div className="flex items-center gap-1 border border-gray-200 rounded-xl px-2.5 py-1.5 bg-gray-50">
+              <ArrowUpDown className="w-3.5 h-3.5 text-gray-500" />
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+                className="text-xs bg-transparent focus:outline-none font-medium text-gray-700"
+              >
+                <option value="newest">Terbaru → Terlama</option>
+                <option value="oldest">Terlama → Terbaru</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -289,6 +386,17 @@ export default function DocumentTable({
                             Oleh {doc.approver.name}
                           </span>
                         )}
+                        {(doc.approvalNotes || doc.approvalSteps?.some((s) => s.notes || s.actedAt)) && (
+                          <button
+                            type="button"
+                            onClick={() => setCommentDetailDoc(doc)}
+                            className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200 transition-colors"
+                            title="Lihat Komentar & Riwayat Persetujuan"
+                          >
+                            <MessageSquare className="w-3 h-3" />
+                            Komentar Approval
+                          </button>
+                        )}
                       </td>
 
                       {/* Status Penerimaan Unit */}
@@ -395,7 +503,7 @@ export default function DocumentTable({
                             return (
                               <>
                                 <button
-                                  onClick={() => handleApprove(doc.id, "APPROVE")}
+                                  onClick={() => openApprovalModal(doc, "APPROVE")}
                                   disabled={actionLoadingId === doc.id}
                                   className="px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-all"
                                   title="Setujui Dokumen"
@@ -403,7 +511,7 @@ export default function DocumentTable({
                                   Approve
                                 </button>
                                 <button
-                                  onClick={() => handleApprove(doc.id, "REJECT")}
+                                  onClick={() => openApprovalModal(doc, "REJECT")}
                                   disabled={actionLoadingId === doc.id}
                                   className="px-2 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-all"
                                   title="Tolak Dokumen"
@@ -431,6 +539,206 @@ export default function DocumentTable({
         onClose={() => setAssigningDoc(null)}
         onSuccess={onRefresh}
       />
+
+      {/* Modal Input Komentar Approval (Approve / Reject) */}
+      {approvalModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-md w-full overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                {approvalModal.action === "APPROVE" ? (
+                  <CheckCircle className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <XCircle className="w-4 h-4 text-rose-600" />
+                )}
+                {approvalModal.action === "APPROVE"
+                  ? "Setujui Pengajuan Dokumen"
+                  : "Tolak Pengajuan Dokumen"}
+              </h3>
+              <button
+                onClick={() => setApprovalModal(null)}
+                className="p-1 rounded-lg text-gray-400 hover:bg-gray-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={submitApprovalAction} className="p-5 space-y-4">
+              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 text-xs">
+                <p className="font-mono text-[10px] text-emerald-700 font-semibold">
+                  {approvalModal.doc.documentNumber}
+                </p>
+                <p className="font-semibold text-gray-900 mt-0.5">
+                  {approvalModal.doc.title}
+                </p>
+              </div>
+
+              {approvalModal.doc.approvalSteps &&
+                approvalModal.doc.approvalSteps.some((s) => s.notes) && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold text-gray-600">
+                      Komentar Tahap Sebelumnya:
+                    </p>
+                    <div className="max-h-28 overflow-y-auto space-y-1.5">
+                      {approvalModal.doc.approvalSteps
+                        .filter((s) => s.notes)
+                        .map((s) => (
+                          <div
+                            key={s.id}
+                            className="text-[11px] bg-amber-50/70 border border-amber-100 p-2 rounded-lg"
+                          >
+                            <span className="font-semibold text-gray-800">
+                              {s.stepName} ({s.approver?.name || s.approverRole}):
+                            </span>{" "}
+                            <span className="text-gray-700">{s.notes}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Komentar / Catatan Persetujuan{" "}
+                  {approvalModal.action === "REJECT" ? (
+                    <span className="text-rose-600">* (Wajib diisi saat menolak)</span>
+                  ) : (
+                    <span className="text-gray-400 font-normal">(Opsional)</span>
+                  )}
+                </label>
+                <textarea
+                  rows={3}
+                  value={approvalComment}
+                  onChange={(e) => setApprovalComment(e.target.value)}
+                  required={approvalModal.action === "REJECT"}
+                  placeholder={
+                    approvalModal.action === "REJECT"
+                      ? "Tuliskan alasan penolakan atau bagian yang perlu direvisi..."
+                      : "Tuliskan catatan atau arahan persetujuan untuk pengaju..."
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setApprovalModal(null)}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionLoadingId === approvalModal.doc.id}
+                  className={`px-4 py-2 text-xs font-bold text-white rounded-xl shadow-sm transition-all ${
+                    approvalModal.action === "APPROVE"
+                      ? "bg-emerald-600 hover:bg-emerald-700"
+                      : "bg-rose-600 hover:bg-rose-700"
+                  }`}
+                >
+                  {actionLoadingId === approvalModal.doc.id
+                    ? "Memproses..."
+                    : approvalModal.action === "APPROVE"
+                    ? "Konfirmasi Setujui"
+                    : "Konfirmasi Tolak"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detail Komentar & Riwayat Approval */}
+      {commentDetailDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-lg w-full overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-emerald-700" />
+                Riwayat & Komentar Approval
+              </h3>
+              <button
+                onClick={() => setCommentDetailDoc(null)}
+                className="p-1 rounded-lg text-gray-400 hover:bg-gray-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 text-xs">
+                <p className="font-mono text-[10px] text-emerald-700 font-semibold">
+                  {commentDetailDoc.documentNumber}
+                </p>
+                <p className="font-semibold text-gray-900 mt-0.5">
+                  {commentDetailDoc.title}
+                </p>
+              </div>
+
+              {commentDetailDoc.approvalSteps && commentDetailDoc.approvalSteps.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-gray-700">Tahapan Persetujuan:</p>
+                  {commentDetailDoc.approvalSteps.map((step) => (
+                    <div
+                      key={step.id}
+                      className="p-3 rounded-xl border border-gray-200 bg-white text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-gray-900">
+                          Tahap {step.stepOrder}: {step.stepName}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            step.status === "APPROVED"
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : step.status === "REJECTED"
+                              ? "bg-rose-50 text-rose-700 border border-rose-200"
+                              : "bg-amber-50 text-amber-700 border border-amber-200"
+                          }`}
+                        >
+                          {step.status === "APPROVED"
+                            ? "Disetujui"
+                            : step.status === "REJECTED"
+                            ? "Ditolak"
+                            : "Menunggu"}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-gray-500">
+                        Approver: {step.approver?.name || step.approverRole}
+                        {step.actedAt &&
+                          ` • ${new Date(step.actedAt).toLocaleString("id-ID")}`}
+                      </p>
+                      {step.notes && (
+                        <p className="text-xs text-gray-800 bg-gray-50 p-2 rounded-lg border border-gray-100 mt-1">
+                          &ldquo;{step.notes}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {commentDetailDoc.approvalNotes && (
+                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs">
+                  <p className="font-bold text-emerald-900 mb-1">
+                    Catatan Akhir Persetujuan / Penolakan:
+                  </p>
+                  <p className="text-emerald-800 whitespace-pre-wrap">
+                    {commentDetailDoc.approvalNotes}
+                  </p>
+                </div>
+              )}
+            </div>
+            <div className="px-5 py-3 border-t border-gray-100 flex justify-end">
+              <button
+                onClick={() => setCommentDetailDoc(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

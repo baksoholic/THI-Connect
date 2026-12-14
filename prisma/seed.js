@@ -208,16 +208,12 @@ async function main() {
     },
   });
 
-  // 6. Delapan Perspektif Strategis
+  // 6. Empat Perspektif Balanced Scorecard (Financial, Customer, Internal Process, Learn & Growth)
   const perspectives = [
-    { code: 'LEADERSHIP', name: 'Leadership', description: 'Kepemimpinan transformasional, tata kelola, dan budaya mutu', sortOrder: 1 },
-    { code: 'LEARNING', name: 'Learning', description: 'Kualitas pembelajaran, kurikulum, dan prestasi akademik siswa', sortOrder: 2 },
-    { code: 'QURAN_CHARACTER', name: 'Quran & Character', description: 'Tahfidz Al-Quran, adab, dan pembinaan karakter islami', sortOrder: 3 },
-    { code: 'HUMAN_CAPITAL', name: 'Human Capital', description: 'Kompetensi guru/pegawai, sertifikasi, dan kesejahteraan SDM', sortOrder: 4 },
-    { code: 'QUALITY_SYSTEM', name: 'Quality & System', description: 'Standar operasional prosedur (SOP), akreditasi, dan audit mutu', sortOrder: 5 },
-    { code: 'DIGITAL', name: 'Digital', description: 'Digitalisasi layanan pendidikan, HRIS, dan tata kelola persuratan', sortOrder: 6 },
-    { code: 'FINANCIAL', name: 'Financial Sustainability', description: 'Kemandirian finansial, efisiensi anggaran, dan akuntabilitas keuangan', sortOrder: 7 },
-    { code: 'GROWTH', name: 'Growth & Partnership', description: 'Pertumbuhan jumlah siswa, ekspansi unit, dan kemitraan eksternal', sortOrder: 8 },
+    { code: 'FINANCIAL', name: 'Financial', description: 'Keberlanjutan keuangan, efisiensi anggaran, dan akuntabilitas finansial', sortOrder: 1 },
+    { code: 'CUSTOMER', name: 'Customer', description: 'Kepuasan siswa, orang tua, mitra, pertumbuhan PPDB, dan citra lembaga', sortOrder: 2 },
+    { code: 'INTERNAL_PROCESS', name: 'Internal Process', description: 'Mutu pembelajaran, tahfidz & karakter, SOP, digitalisasi, dan tata kelola', sortOrder: 3 },
+    { code: 'LEARN_GROWTH', name: 'Learn & Growth', description: 'Kompetensi SDM, kepemimpinan, pelatihan guru/pegawai, dan inovasi', sortOrder: 4 },
   ];
 
   const perspMap = {};
@@ -228,6 +224,27 @@ async function main() {
       create: p,
     });
     perspMap[p.code] = created.id;
+  }
+
+  // Migrasi indikator lama (jika sebelumnya memakai 8 perspektif) ke 4 perspektif BSC lalu hapus perspektif lama
+  const legacyPerspectiveMapping = {
+    LEADERSHIP: 'LEARN_GROWTH',
+    HUMAN_CAPITAL: 'LEARN_GROWTH',
+    LEARNING: 'INTERNAL_PROCESS',
+    QURAN_CHARACTER: 'INTERNAL_PROCESS',
+    QUALITY_SYSTEM: 'INTERNAL_PROCESS',
+    DIGITAL: 'INTERNAL_PROCESS',
+    GROWTH: 'CUSTOMER',
+  };
+  for (const [oldCode, newCode] of Object.entries(legacyPerspectiveMapping)) {
+    const oldPersp = await prisma.strategicPerspective.findUnique({ where: { code: oldCode } });
+    if (oldPersp) {
+      await prisma.kpiIndicator.updateMany({
+        where: { perspectiveId: oldPersp.id },
+        data: { perspectiveId: perspMap[newCode] },
+      });
+      await prisma.strategicPerspective.delete({ where: { id: oldPersp.id } });
+    }
   }
 
   // 7. Kategori KPI
@@ -257,7 +274,7 @@ async function main() {
       name: 'Persentase Ketuntasan Target Hafalan Al-Quran Siswa',
       description: 'Persentase siswa yang mencapai target juz/surat sesuai jenjang kelas',
       periodId: period2627.id,
-      perspectiveId: perspMap['QURAN_CHARACTER'],
+      perspectiveId: perspMap['INTERNAL_PROCESS'],
       categoryId: catMap['Keagamaan & Tahfidz'],
       bidangId: unitMap['BID_PENDIDIKAN'],
       unitId: unitMap['SDIT_THI'],
@@ -268,7 +285,7 @@ async function main() {
       q2Target: 85,
       q3Target: 88,
       q4Target: 90,
-      weight: 30,
+      weight: 20,
       indicatorType: 'HIGHER_IS_BETTER',
       direction: 'POSITIVE',
       strategicLevel: 'ATP_UNIT',
@@ -289,7 +306,7 @@ async function main() {
       q2Target: 2,
       q3Target: 1,
       q4Target: 1,
-      weight: 40,
+      weight: 20,
       indicatorType: 'LOWER_IS_BETTER',
       direction: 'NEGATIVE',
       strategicLevel: 'ATP_BIDANG',
@@ -299,7 +316,7 @@ async function main() {
       name: 'Implementasi Digitalisasi Tata Kelola Persuratan & Arsip',
       description: 'Tahapan milestone adopsi persuratan digital dan repositori cloud yayasan',
       periodId: period2627.id,
-      perspectiveId: perspMap['DIGITAL'],
+      perspectiveId: perspMap['INTERNAL_PROCESS'],
       categoryId: catMap['Tata Kelola & Mutu'],
       bidangId: unitMap['BID_PENDIDIKAN'],
       unitId: unitMap['YAYASAN'],
@@ -310,10 +327,52 @@ async function main() {
       q2Target: 2,
       q3Target: 3,
       q4Target: 4,
-      weight: 30,
+      weight: 20,
       indicatorType: 'MILESTONE',
       direction: 'POSITIVE',
       strategicLevel: 'STA',
+    },
+    {
+      code: 'KPI-CUS-01',
+      name: 'Indeks Kepuasan Orang Tua & Pencapaian Target PPDB',
+      description: 'Persentase ketercapaian kuota PPDB dan kepuasan wali murid terhadap layanan sekolah',
+      periodId: period2627.id,
+      perspectiveId: perspMap['CUSTOMER'],
+      categoryId: catMap['PPDB & Kemitraan'],
+      bidangId: unitMap['BID_PENDIDIKAN'],
+      unitId: unitMap['SDIT_THI'],
+      picId: userMap['kepala.sd@tunasharapanilahi.sch.id'],
+      measurementUnit: '%',
+      annualTarget: 95,
+      q1Target: 85,
+      q2Target: 90,
+      q3Target: 92,
+      q4Target: 95,
+      weight: 20,
+      indicatorType: 'HIGHER_IS_BETTER',
+      direction: 'POSITIVE',
+      strategicLevel: 'ATP_UNIT',
+    },
+    {
+      code: 'KPI-LRN-01',
+      name: 'Realisasi Jam Pelatihan & Sertifikasi Guru/Tendik',
+      description: 'Persentase guru dan tenaga kependidikan yang memenuhi standar kompetensi tahunan',
+      periodId: period2627.id,
+      perspectiveId: perspMap['LEARN_GROWTH'],
+      categoryId: catMap['SDM & Pengembangan Guru'],
+      bidangId: unitMap['BID_PENDIDIKAN'],
+      unitId: unitMap['BID_PENDIDIKAN'],
+      picId: userMap['kabid.pendidikan@tunasharapanilahi.sch.id'],
+      measurementUnit: '%',
+      annualTarget: 100,
+      q1Target: 75,
+      q2Target: 85,
+      q3Target: 95,
+      q4Target: 100,
+      weight: 20,
+      indicatorType: 'HIGHER_IS_BETTER',
+      direction: 'POSITIVE',
+      strategicLevel: 'ATP_BIDANG',
     },
   ];
 

@@ -40,21 +40,31 @@ export async function GET(req: Request) {
     if (perspectiveId) where.perspectiveId = perspectiveId;
     if (categoryId) where.categoryId = categoryId;
 
+    const andClauses: any[] = [];
+
     if (search) {
-      where.OR = [
-        { code: { contains: search } },
-        { name: { contains: search } },
-        { description: { contains: search } },
-      ];
+      andClauses.push({
+        OR: [
+          { code: { contains: search } },
+          { name: { contains: search } },
+          { description: { contains: search } },
+        ],
+      });
     }
 
     // RBAC Isolation
     if (user.role === "KEPALA_UNIT" && user.unitId) {
       where.unitId = user.unitId;
     } else if (user.role === "KEPALA_BIDANG" && user.unitId) {
-      where.OR = [{ bidangId: user.unitId }, { unitId: user.unitId }];
+      andClauses.push({
+        OR: [{ bidangId: user.unitId }, { unitId: user.unitId }],
+      });
     } else if (user.role === "PIC_KPI") {
       where.picId = user.id;
+    }
+
+    if (andClauses.length > 0) {
+      where.AND = andClauses;
     }
 
     const indicators = await prisma.kpiIndicator.findMany({

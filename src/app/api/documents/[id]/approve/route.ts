@@ -18,8 +18,9 @@ export async function POST(
 
   try {
     const body = await req.json().catch(() => ({}));
-    const notes = body.notes || "";
+    const notes = typeof body.notes === "string" ? body.notes.trim() : "";
     const action = body.action === "REJECT" ? "REJECT" : "APPROVE";
+    const commentSuffix = notes ? ` Catatan: "${notes}"` : "";
 
     const document = await prisma.document.findUnique({
       where: { id: documentId },
@@ -81,7 +82,7 @@ export async function POST(
           data: {
             userId: document.uploaderId,
             title: "Dokumen Ditolak",
-            message: `Dokumen "${document.title}" (${document.documentNumber}) ditolak pada tahap ${currentStep.stepName} oleh ${user.name}.`,
+            message: `Dokumen "${document.title}" (${document.documentNumber}) ditolak pada tahap ${currentStep.stepName} oleh ${user.name}.${commentSuffix}`,
             type: "DOCUMENT_REJECTED",
             referenceId: document.id,
           },
@@ -150,7 +151,7 @@ export async function POST(
         title: action === "REJECT" ? "Dokumen Ditolak" : "Dokumen Disetujui Yayasan",
         message: `Dokumen Anda "${document.title}" (${document.documentNumber}) telah ${
           action === "REJECT" ? "ditolak" : "disetujui final"
-        } oleh ${user.name}.`,
+        } oleh ${user.name}.${commentSuffix}`,
         type: action === "REJECT" ? "DOCUMENT_REJECTED" : "DOCUMENT_APPROVED",
         referenceId: document.id,
       },
