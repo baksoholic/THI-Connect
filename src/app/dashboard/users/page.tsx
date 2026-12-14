@@ -69,6 +69,7 @@ export default function UserManagementPage() {
   // Edit User Modal states
   const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
   const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
   const [editRoleId, setEditRoleId] = useState("");
   const [editUnitId, setEditUnitId] = useState("");
   const [editIsActive, setEditIsActive] = useState(true);
@@ -149,6 +150,7 @@ export default function UserManagementPage() {
   const openEditUser = (u: UserRecord) => {
     setEditingUser(u);
     setEditName(u.name);
+    setEditEmail(u.email);
     setEditRoleId(u.role.id);
     setEditUnitId(u.unit?.id || "");
     setEditIsActive(u.isActive !== false);
@@ -166,6 +168,7 @@ export default function UserManagementPage() {
         body: JSON.stringify({
           id: editingUser.id,
           name: editName,
+          email: editEmail,
           roleId: editRoleId,
           unitId: editUnitId || null,
           isActive: editIsActive,
@@ -528,6 +531,18 @@ export default function UserManagementPage() {
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-[#005929]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">Alamat Email</label>
+                <input
+                  type="email"
+                  required
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  placeholder="nama@tunasharapanilahi.sch.id"
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-[#005929]"
                 />
               </div>

@@ -168,13 +168,26 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const { id, name, roleId, unitId, subRole, isActive, isEmailVerified, password } = await req.json();
+    const { id, name, email, roleId, unitId, subRole, isActive, isEmailVerified, password } = await req.json();
     if (!id) {
       return NextResponse.json({ message: "ID pengguna wajib diisi." }, { status: 400 });
     }
 
     const updateData: any = {};
     if (typeof name === "string" && name.trim()) updateData.name = name.trim();
+    if (typeof email === "string" && email.trim()) {
+      const cleanEmail = email.toLowerCase().trim();
+      const duplicate = await prisma.user.findFirst({
+        where: { email: cleanEmail, id: { not: id } },
+      });
+      if (duplicate) {
+        return NextResponse.json(
+          { message: "Alamat email sudah digunakan oleh pengguna lain." },
+          { status: 409 }
+        );
+      }
+      updateData.email = cleanEmail;
+    }
     if (typeof roleId === "string" && roleId) {
       updateData.roleId = roleId;
       updateData.roleLocked = true; // Kunci role agar sinkronisasi HRMS berikutnya tidak menimpa
