@@ -4,7 +4,7 @@ import React, { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Mail, Lock, LogIn, AlertCircle, Sparkles, Loader2 } from "lucide-react";
+import { Mail, Lock, LogIn, AlertCircle, Loader2 } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
@@ -51,12 +51,6 @@ function LoginForm() {
   const handleGoogleLogin = () => {
     setIsLoading(true);
     signIn("google", { callbackUrl });
-  };
-
-  const fillDemoAccount = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword("Password123!");
-    setErrorMessage("");
   };
 
   return (
@@ -173,44 +167,6 @@ function LoginForm() {
           )}
         </button>
       </form>
-
-      {/* Quick Demo Fill Buttons */}
-      <div className="mt-6 pt-4 border-t border-gray-100">
-        <p className="text-[11px] font-semibold text-gray-500 mb-2 flex items-center gap-1">
-          <Sparkles className="w-3 h-3 text-amber-500" />
-          Klik Akun Demo untuk Pengujian Cepat:
-        </p>
-        <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-          <button
-            type="button"
-            onClick={() => fillDemoAccount("superadmin@tunasharapanilahi.sch.id")}
-            className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 font-medium rounded-lg text-left truncate transition-colors border border-rose-200"
-          >
-            👑 Superadmin
-          </button>
-          <button
-            type="button"
-            onClick={() => fillDemoAccount("yayasan@tunasharapanilahi.sch.id")}
-            className="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-medium rounded-lg text-left truncate transition-colors border border-amber-200"
-          >
-            🏛️ Yayasan (Read-Only)
-          </button>
-          <button
-            type="button"
-            onClick={() => fillDemoAccount("kepala.sd@tunasharapanilahi.sch.id")}
-            className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-medium rounded-lg text-left truncate transition-colors border border-emerald-200"
-          >
-            🏫 Kepala Unit SD
-          </button>
-          <button
-            type="button"
-            onClick={() => fillDemoAccount("kabid.keuangan@tunasharapanilahi.sch.id")}
-            className="p-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 font-medium rounded-lg text-left truncate transition-colors border border-sky-200"
-          >
-            💼 Kabid Keuangan
-          </button>
-        </div>
-      </div>
 
       {/* Link ke Registrasi */}
       <div className="mt-5 text-center">
