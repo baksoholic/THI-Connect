@@ -24,6 +24,7 @@ import {
   ChevronLeft,
   KeyRound,
   X,
+  CalendarDays,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
@@ -88,6 +89,12 @@ export default function Sidebar({
           icon: LayoutDashboard,
           show: true,
           matchExact: true,
+        },
+        {
+          name: "Kalender Akademik",
+          href: "/dashboard/calendar",
+          icon: CalendarDays,
+          show: true,
         },
       ],
     },

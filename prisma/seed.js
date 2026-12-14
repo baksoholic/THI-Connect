@@ -384,6 +384,78 @@ async function main() {
     });
   }
 
+  // 9. Sample Kalender Akademik TP 2026/2027
+  const existingEventsCount = await prisma.academicEvent.count();
+  if (existingEventsCount === 0) {
+    const sampleEvents = [
+      {
+        title: 'Awal Tahun Pelajaran 2026/2027 & MPLS',
+        description: 'Hari pertama masuk sekolah dan Masa Pengenalan Lingkungan Sekolah seluruh unit YPI THI.',
+        category: 'KEGIATAN_AKADEMIK',
+        startDate: new Date('2026-07-13T07:00:00Z'),
+        endDate: new Date('2026-07-15T15:00:00Z'),
+        periodId: period2627.id,
+      },
+      {
+        title: 'HUT Kemerdekaan RI ke-81',
+        description: 'Libur Nasional & Upacara Peringatan Kemerdekaan RI di lingkungan YPI THI.',
+        category: 'LIBUR_NASIONAL',
+        startDate: new Date('2026-08-17T00:00:00Z'),
+        endDate: new Date('2026-08-17T23:59:59Z'),
+        periodId: period2627.id,
+      },
+      {
+        title: 'Penilaian Tengah Semester (PTS) Ganjil',
+        description: 'Pelaksanaan asesmen sumatif tengah semester ganjil seluruh unit sekolah.',
+        category: 'UJIAN_ASESMEN',
+        startDate: new Date('2026-09-21T07:00:00Z'),
+        endDate: new Date('2026-09-25T14:00:00Z'),
+        periodId: period2627.id,
+      },
+      {
+        title: 'Batas Input Realisasi KPI Triwulan 1',
+        description: 'Batas akhir pelaporan realisasi KPI Triwulan 1 (Juli–September 2026) oleh Kepala Bidang & Unit.',
+        category: 'DEADLINE_KPI',
+        startDate: new Date('2026-10-05T08:00:00Z'),
+        endDate: new Date('2026-10-05T17:00:00Z'),
+        periodId: period2627.id,
+      },
+      {
+        title: 'Rapat Koordinasi & Evaluasi Kinerja Yayasan',
+        description: 'Quarterly Executive Review bersama Pengurus Yayasan, Kepala Bidang, dan Kepala Unit.',
+        category: 'RAPAT_YAYASAN',
+        startDate: new Date('2026-12-14T08:30:00Z'),
+        endDate: new Date('2026-12-14T15:30:00Z'),
+        periodId: period2627.id,
+      },
+      {
+        title: 'Pembagian Rapor Semester Ganjil',
+        description: 'Penerimaan laporan hasil belajar siswa semester ganjil TP 2026/2027.',
+        category: 'RAPOR_WISUDA',
+        startDate: new Date('2026-12-19T08:00:00Z'),
+        endDate: new Date('2026-12-19T13:00:00Z'),
+        periodId: period2627.id,
+      },
+      {
+        title: 'Libur Semester Ganjil',
+        description: 'Libur akhir semester ganjil bagi peserta didik.',
+        category: 'LIBUR_SEKOLAH',
+        startDate: new Date('2026-12-21T00:00:00Z'),
+        endDate: new Date('2027-01-02T23:59:59Z'),
+        periodId: period2627.id,
+      },
+      {
+        title: 'Batas Input Realisasi KPI Triwulan 2',
+        description: 'Batas akhir pelaporan realisasi KPI Triwulan 2 (Oktober–Desember 2026).',
+        category: 'DEADLINE_KPI',
+        startDate: new Date('2027-01-05T08:00:00Z'),
+        endDate: new Date('2027-01-05T17:00:00Z'),
+        periodId: period2627.id,
+      },
+    ];
+    await prisma.academicEvent.createMany({ data: sampleEvents });
+  }
+
   console.log('Seeding selesai! Default Superadmin: ypitunasharapanilahi@gmail.com');
 }
 

@@ -34,6 +34,7 @@ model Unit {
   unitKpis       KpiIndicator[]  @relation("KpiUnit")
   kpiEvaluations KpiEvaluation[]
   workPrograms   WorkProgram[]
+  academicEvents AcademicEvent[]
 
   @@map("units")
 }
@@ -211,10 +212,31 @@ model AcademicPeriod {
 
   indicators   KpiIndicator[]
   realizations KpiRealization[]
-  evaluations  KpiEvaluation[]
-  workPrograms WorkProgram[]
+  evaluations    KpiEvaluation[]
+  workPrograms   WorkProgram[]
+  academicEvents AcademicEvent[]
 
   @@map("academic_periods")
+}
+
+model AcademicEvent {
+  id          String          @id @default(uuid())
+  title       String
+  description String?
+  category    String          @default("KEGIATAN_AKADEMIK") // KEGIATAN_AKADEMIK, LIBUR_NASIONAL, LIBUR_SEKOLAH, UJIAN_ASESMEN, RAPOR_WISUDA, RAPAT_YAYASAN, DEADLINE_KPI, LAINNYA
+  startDate   DateTime        @map("start_date")
+  endDate     DateTime        @map("end_date")
+  isAllDay    Boolean         @default(true) @map("is_all_day")
+  unitId      String?         @map("unit_id")
+  periodId    String?         @map("period_id")
+  createdById String?         @map("created_by_id")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  unit   Unit?           @relation(fields: [unitId], references: [id])
+  period AcademicPeriod? @relation(fields: [periodId], references: [id])
+
+  @@map("academic_events")
 }
 
 model StrategicPerspective {

@@ -39,6 +39,7 @@ const ROUTE_LABELS: Record<string, string> = {
   master: "Master Data KPI",
   reports: "Laporan KPI",
   organization: "Unit Kerja & Periode",
+  calendar: "Kalender Akademik",
 };
 
 export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
