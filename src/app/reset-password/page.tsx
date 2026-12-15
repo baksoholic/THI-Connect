@@ -56,38 +56,40 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="relative z-10 max-w-md w-full bg-white/15 backdrop-blur-2xl rounded-3xl shadow-[0_24px_64px_rgba(0,0,0,0.35)] p-7 sm:p-8 border border-white/25 text-white">
+    <main className="relative z-10 max-w-md w-full rounded-3xl bg-white/10 backdrop-blur-2xl border border-white/25 shadow-[0_8px_32px_0_rgba(15,23,42,0.45)] p-6 sm:p-9">
+      <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+
       <div className="text-center mb-6">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#005929] to-[#087A50] flex items-center justify-center text-white font-black text-lg shadow-lg mx-auto mb-3 border border-[#D6AD50]/60">
+        <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white/15 border border-white/30 shadow-inner mb-3 backdrop-blur-md font-extrabold text-white">
           THI
         </div>
-        <h1 className="text-lg font-extrabold text-white">Atur Ulang Kata Sandi</h1>
-        <p className="text-xs text-emerald-100/80 mt-1">
+        <h1 className="text-xl font-bold text-white">Atur Ulang Kata Sandi</h1>
+        <p className="text-xs sm:text-sm text-white/75 mt-1.5">
           Buat kata sandi baru untuk akun THI Connect Anda.
         </p>
       </div>
 
       {successMsg && (
-        <div className="mb-4 p-3.5 rounded-2xl bg-emerald-500/25 border border-emerald-300/40 text-emerald-50 text-xs flex items-start gap-2.5">
-          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-200" />
+        <div className="mb-4 p-3.5 rounded-2xl bg-emerald-950/50 border border-emerald-400/40 text-emerald-100 text-xs flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
           <span>{successMsg}</span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="mb-4 p-3.5 rounded-2xl bg-rose-500/25 border border-rose-300/40 text-rose-100 text-xs flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-200" />
+        <div className="mb-4 p-3.5 rounded-2xl bg-rose-950/50 border border-rose-400/40 text-rose-100 text-xs flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-emerald-50 mb-1.5">
+          <label className="block text-xs font-medium uppercase tracking-wider text-white/85 mb-2">
             Kata Sandi Baru
           </label>
           <div className="relative">
-            <Lock className="w-4 h-4 text-emerald-100/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="w-4 h-4 text-white/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="password"
               required
@@ -95,17 +97,17 @@ function ResetPasswordForm() {
               placeholder="Minimal 6 karakter"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 text-xs rounded-2xl bg-white/10 border border-white/25 text-white placeholder:text-emerald-100/50 focus:bg-white/20 focus:outline-none focus:ring-2 focus:ring-[#D6AD50]/70"
+              className="w-full pl-10 pr-4 py-3 text-sm rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/45 focus:bg-white/15 focus:border-white/50 focus:outline-none focus:ring-2 focus:ring-white/25"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-emerald-50 mb-1.5">
+          <label className="block text-xs font-medium uppercase tracking-wider text-white/85 mb-2">
             Konfirmasi Kata Sandi Baru
           </label>
           <div className="relative">
-            <Lock className="w-4 h-4 text-emerald-100/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="w-4 h-4 text-white/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="password"
               required
@@ -113,7 +115,7 @@ function ResetPasswordForm() {
               placeholder="Ulangi kata sandi baru"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 text-xs rounded-2xl bg-white/10 border border-white/25 text-white placeholder:text-emerald-100/50 focus:bg-white/20 focus:outline-none focus:ring-2 focus:ring-[#D6AD50]/70"
+              className="w-full pl-10 pr-4 py-3 text-sm rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/45 focus:bg-white/15 focus:border-white/50 focus:outline-none focus:ring-2 focus:ring-white/25"
             />
           </div>
         </div>
@@ -121,7 +123,7 @@ function ResetPasswordForm() {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full py-3 text-xs font-extrabold text-[#022c16] bg-gradient-to-r from-[#D6AD50] to-[#eab308] hover:from-[#e4be63] hover:to-[#facc15] rounded-2xl transition-all shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 hover:from-pink-400 hover:via-purple-400 hover:to-indigo-400 shadow-[0_6px_20px_rgba(236,72,153,0.4)] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
         >
           {isLoading ? (
             <>
@@ -137,21 +139,24 @@ function ResetPasswordForm() {
       <div className="mt-6 pt-4 border-t border-white/15 text-center">
         <Link
           href="/login"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D6AD50] hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-pink-200 hover:text-white underline-offset-4 hover:underline"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-4 h-4" />
           Kembali ke Halaman Login
         </Link>
       </div>
-    </div>
+    </main>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-gradient-to-br from-[#022c16] via-[#005929] to-[#043d25] thi-pattern">
-      <div className="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-[#087A50]/45 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-[#D6AD50]/25 blur-3xl pointer-events-none" />
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-gradient-to-br from-indigo-950 via-purple-900 to-slate-900 text-white flex items-center justify-center p-4 sm:p-6">
+      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div className="absolute -top-20 -left-20 w-72 h-72 sm:w-96 sm:h-96 bg-gradient-to-tr from-pink-500 via-rose-500 to-amber-400 rounded-full mix-blend-screen filter blur-3xl opacity-65 animate-blob-slow" />
+        <div className="absolute top-1/4 -right-20 w-80 h-80 sm:w-[28rem] sm:h-[28rem] bg-gradient-to-bl from-cyan-400 via-sky-500 to-indigo-600 rounded-full mix-blend-screen filter blur-3xl opacity-60 animate-blob-medium" />
+        <div className="absolute -bottom-24 left-1/4 w-72 h-72 sm:w-96 sm:h-96 bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-500 rounded-full mix-blend-screen filter blur-3xl opacity-65 animate-blob-fast" />
+      </div>
       <Suspense
         fallback={
           <div className="text-white flex items-center gap-2 text-sm z-10">
