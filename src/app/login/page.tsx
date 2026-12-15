@@ -243,17 +243,6 @@ function LoginForm() {
         </svg>
         <span>Masuk dengan Google</span>
       </button>
-
-      {/* Tautan Daftar Sekarang */}
-      <p className="mt-7 text-center text-xs sm:text-sm text-white/75">
-        Belum punya akun?{" "}
-        <Link
-          href="/register"
-          className="font-semibold text-white hover:text-pink-200 underline underline-offset-4 transition-colors"
-        >
-          Daftar sekarang
-        </Link>
-      </p>
     </main>
   );
 }
