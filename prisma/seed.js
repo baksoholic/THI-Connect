@@ -117,43 +117,47 @@ async function main() {
       position: 'Sekretaris Yayasan',
       isEmailVerified: true,
     },
-    {
-      name: 'Ahmad Zaki, S.Pd (Kepala SDIT THI)',
-      email: 'kepala.sd@tunasharapanilahi.sch.id',
-      passwordHash,
-      roleId: roleMap['KEPALA_UNIT'],
-      unitId: unitMap['SDIT_THI'],
-      position: 'Kepala Unit SDIT THI',
-      isEmailVerified: true,
-    },
-    {
-      name: 'Staff TU SDIT THI',
-      email: 'tu.sd@tunasharapanilahi.sch.id',
-      passwordHash,
-      roleId: roleMap['STAFF_TU'],
-      unitId: unitMap['SDIT_THI'],
-      position: 'Staff Tata Usaha SDIT THI',
-      isEmailVerified: true,
-    },
-    {
-      name: 'Hj. Siti Rahma, S.E., M.Ak (Kabid Keuangan)',
-      email: 'kabid.keuangan@tunasharapanilahi.sch.id',
-      passwordHash,
-      roleId: roleMap['KEPALA_BIDANG'],
-      unitId: unitMap['BID_KEUANGAN'],
-      position: 'Kepala Bidang Keuangan',
-      isEmailVerified: true,
-    },
-    {
-      name: 'Ust. Hendra Wijaya, M.Pd (Kabid Pendidikan)',
-      email: 'kabid.pendidikan@tunasharapanilahi.sch.id',
-      passwordHash,
-      roleId: roleMap['KEPALA_BIDANG'],
-      unitId: unitMap['BID_PENDIDIKAN'],
-      position: 'Kepala Bidang Pendidikan',
-      isEmailVerified: true,
-    },
   ];
+
+  // Hapus akun demo fiktif jika sebelumnya pernah ter-seed
+  const removedDemoEmails = [
+    'kepala.sd@tunasharapanilahi.sch.id',
+    'tu.sd@tunasharapanilahi.sch.id',
+    'kabid.keuangan@tunasharapanilahi.sch.id',
+    'kabid.pendidikan@tunasharapanilahi.sch.id',
+  ];
+  const removedUsers = await prisma.user.findMany({
+    where: { email: { in: removedDemoEmails } },
+    select: { id: true },
+  });
+  if (removedUsers.length > 0) {
+    const removedIds = removedUsers.map((u) => u.id);
+    await prisma.kpiIndicator.updateMany({
+      where: { picId: { in: removedIds } },
+      data: { picId: primaryAdmin.id },
+    });
+    await prisma.document.updateMany({
+      where: { uploaderId: { in: removedIds } },
+      data: { uploaderId: primaryAdmin.id },
+    });
+    await prisma.document.updateMany({
+      where: { approvedById: { in: removedIds } },
+      data: { approvedById: null },
+    });
+    await prisma.documentAccess.deleteMany({
+      where: { userId: { in: removedIds } },
+    });
+    await prisma.documentApprovalStep.updateMany({
+      where: { approverUserId: { in: removedIds } },
+      data: { approverUserId: null },
+    });
+    await prisma.notification.deleteMany({
+      where: { userId: { in: removedIds } },
+    });
+    await prisma.user.deleteMany({
+      where: { id: { in: removedIds } },
+    });
+  }
 
   const userMap = { 'ypitunasharapanilahi@gmail.com': primaryAdmin.id };
   for (const u of demoUsers) {
@@ -278,7 +282,7 @@ async function main() {
       categoryId: catMap['Keagamaan & Tahfidz'],
       bidangId: unitMap['BID_PENDIDIKAN'],
       unitId: unitMap['SDIT_THI'],
-      picId: userMap['kepala.sd@tunasharapanilahi.sch.id'],
+      picId: userMap['ypitunasharapanilahi@gmail.com'],
       measurementUnit: '%',
       annualTarget: 90,
       q1Target: 80,
@@ -299,7 +303,7 @@ async function main() {
       categoryId: catMap['Keuangan & Sarpras'],
       bidangId: unitMap['BID_KEUANGAN'],
       unitId: unitMap['BID_KEUANGAN'],
-      picId: userMap['kabid.keuangan@tunasharapanilahi.sch.id'],
+      picId: userMap['ypitunasharapanilahi@gmail.com'],
       measurementUnit: 'Hari',
       annualTarget: 2,
       q1Target: 2,
@@ -341,7 +345,7 @@ async function main() {
       categoryId: catMap['PPDB & Kemitraan'],
       bidangId: unitMap['BID_PENDIDIKAN'],
       unitId: unitMap['SDIT_THI'],
-      picId: userMap['kepala.sd@tunasharapanilahi.sch.id'],
+      picId: userMap['ypitunasharapanilahi@gmail.com'],
       measurementUnit: '%',
       annualTarget: 95,
       q1Target: 85,
@@ -362,7 +366,7 @@ async function main() {
       categoryId: catMap['SDM & Pengembangan Guru'],
       bidangId: unitMap['BID_PENDIDIKAN'],
       unitId: unitMap['BID_PENDIDIKAN'],
-      picId: userMap['kabid.pendidikan@tunasharapanilahi.sch.id'],
+      picId: userMap['ypitunasharapanilahi@gmail.com'],
       measurementUnit: '%',
       annualTarget: 100,
       q1Target: 75,
