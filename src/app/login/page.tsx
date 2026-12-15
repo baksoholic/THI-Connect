@@ -91,7 +91,7 @@ function LoginForm() {
           THI CONNECT
         </h1>
         <p className="text-xs text-emerald-100/85 mt-1">
-          Sistem Persuratan, Laporan &amp; KPI Tracking YPI Tunas Harapan Ilahi
+          KPI Tracker &amp; Document Management System
         </p>
       </div>
 

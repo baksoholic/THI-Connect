@@ -3,9 +3,9 @@ import "./globals.css";
 import Providers from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "THI CONNECT - Sistem Persuratan, Laporan & KPI YPI Tunas Harapan Ilahi",
+  title: "THI CONNECT - KPI Tracker & Document Management System",
   description:
-    "THI CONNECT: Platform Manajemen Persuratan, Laporan, dan KPI Tracking System Yayasan Pendidikan Islam Tunas Harapan Ilahi",
+    "KPI Tracker & Document Management System — Yayasan Pendidikan Islam Tunas Harapan Ilahi",
 };
 
 export default function RootLayout({
