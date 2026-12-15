@@ -81,35 +81,49 @@ export async function POST(
       data: { status: "IN_REVIEW" },
     });
 
-    // Kirim notifikasi ke seluruh calon approver di Tahap 1
-    const firstStep = stepsToCreate[0];
-    const targetUsers = await prisma.user.findMany({
-      where: {
-        isActive: true,
-        ...(firstStep.approverUserId
-          ? { id: firstStep.approverUserId }
-          : {
-              role: { name: firstStep.approverRole },
-              ...(firstStep.approverSubRole ? { subRole: firstStep.approverSubRole } : {}),
-            }),
-      },
-      select: { id: true },
-    });
+    // Kirim notifikasi secara PARALEL ke seluruh pihak penyetuju
+    const notifiedUserIds = new Set<string>();
+    const notificationsToCreate: Array<{
+      userId: string;
+      title: string;
+      message: string;
+      type: string;
+      referenceId: string;
+    }> = [];
 
-    if (targetUsers.length > 0) {
-      await prisma.notification.createMany({
-        data: targetUsers.map((u) => ({
+    for (const step of stepsToCreate) {
+      const targetUsers = await prisma.user.findMany({
+        where: {
+          isActive: true,
+          ...(step.approverUserId
+            ? { id: step.approverUserId }
+            : {
+                role: { name: step.approverRole },
+                ...(step.approverSubRole ? { subRole: step.approverSubRole } : {}),
+              }),
+        },
+        select: { id: true },
+      });
+
+      for (const u of targetUsers) {
+        if (notifiedUserIds.has(u.id)) continue;
+        notifiedUserIds.add(u.id);
+        notificationsToCreate.push({
           userId: u.id,
-          title: `Permintaan Approval: ${firstStep.stepName}`,
-          message: `${user.name} mengajukan dokumen "${doc.title}" (${doc.documentNumber}) untuk persetujuan tahap ${firstStep.stepOrder}.`,
+          title: `Permintaan Approval: ${step.stepName}`,
+          message: `${user.name} mengajukan dokumen "${doc.title}" (${doc.documentNumber}) untuk persetujuan Anda (${step.stepName}).`,
           type: "DOCUMENT_APPROVAL_REQUEST",
           referenceId: doc.id,
-        })),
-      });
+        });
+      }
+    }
+
+    if (notificationsToCreate.length > 0) {
+      await prisma.notification.createMany({ data: notificationsToCreate });
     }
 
     return NextResponse.json({
-      message: `Dokumen berhasil diajukan ke alur persetujuan (${stepsToCreate.length} tahap) dan notifikasi telah dikirim.`,
+      message: `Dokumen berhasil diajukan untuk persetujuan paralel (${stepsToCreate.length} pihak penyetuju) dan notifikasi telah dikirim.`,
       stepsCount: stepsToCreate.length,
     });
   } catch (error: any) {

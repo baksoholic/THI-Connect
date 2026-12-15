@@ -285,7 +285,7 @@ export async function syncUsersFromHrms(users: HrmsUserPayload[]) {
             // Pertahankan role jika sudah diedit manual oleh Superadmin di THI CONNECT
             ...(existing.roleLocked ? {} : { roleId }),
             unitId: unitId !== null ? unitId : existing.unitId,
-            isActive: isActive !== undefined ? isActive : existing.isActive,
+            // Jangan menimpa status aktivasi (isActive) yang sudah diatur di THI Connect
             isEmailVerified: true,
             avatarUrl: avatarUrl || existing.avatarUrl,
             ...(passwordHash ? { passwordHash } : {}),
@@ -306,7 +306,8 @@ export async function syncUsersFromHrms(users: HrmsUserPayload[]) {
             passwordHash: fallbackHash,
             roleId,
             unitId,
-            isActive: isActive !== undefined ? isActive : true,
+            // User baru yang ditarik dari HRMS default non-aktif sampai diaktifkan di THI Connect
+            isActive: false,
             isEmailVerified: true,
             avatarUrl: avatarUrl || null,
             source: "HRMS",

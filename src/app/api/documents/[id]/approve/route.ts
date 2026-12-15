@@ -34,26 +34,29 @@ export async function POST(
       return NextResponse.json({ message: "Dokumen tidak ditemukan." }, { status: 404 });
     }
 
-    // Jika dokumen memiliki alur persetujuan berjenjang (DocumentApprovalStep)
+    // Jika dokumen memiliki daftar penyetuju paralel (DocumentApprovalStep)
     const pendingSteps = document.approvalSteps.filter((s) => s.status === "PENDING");
 
     if (pendingSteps.length > 0) {
-      const currentStep = pendingSteps[0];
-
-      // Cek apakah user berhak menyetujui tahap ini
       const isSuperadmin = user.role === "SUPERADMIN";
-      const roleMatches = currentStep.approverRole === user.role;
-      const subRoleMatches =
-        !currentStep.approverSubRole || currentStep.approverSubRole === user.subRole;
-      const userMatches =
-        !currentStep.approverUserId || currentStep.approverUserId === user.id;
 
-      if (!isSuperadmin && !(roleMatches && subRoleMatches && userMatches)) {
+      // Cari step PENDING yang sesuai dengan peran/subRole/user saat ini (paralel, tidak harus urutan ke-1)
+      const matchingStep = pendingSteps.find((step) => {
+        const roleMatches = step.approverRole === user.role;
+        const subRoleMatches = !step.approverSubRole || step.approverSubRole === user.subRole;
+        const userMatches = !step.approverUserId || step.approverUserId === user.id;
+        return roleMatches && subRoleMatches && userMatches;
+      });
+
+      const currentStep = matchingStep || (isSuperadmin ? pendingSteps[0] : null);
+
+      if (!currentStep) {
+        const expectedRoles = pendingSteps
+          .map((s) => `${s.approverRole}${s.approverSubRole ? ` (${s.approverSubRole})` : ""}`)
+          .join(", ");
         return NextResponse.json(
           {
-            message: `Tahap ini (${currentStep.stepName}) hanya dapat disetujui oleh ${currentStep.approverRole}${
-              currentStep.approverSubRole ? ` (${currentStep.approverSubRole})` : ""
-            }.`,
+            message: `Persetujuan menunggu pihak: ${expectedRoles}.`,
           },
           { status: 403 }
         );
@@ -74,7 +77,7 @@ export async function POST(
           where: { id: documentId },
           data: {
             status: "REJECTED",
-            approvalNotes: notes || `Ditolak pada tahap ${currentStep.stepName}`,
+            approvalNotes: notes || `Ditolak pada ${currentStep.stepName}`,
           },
         });
 
@@ -82,49 +85,23 @@ export async function POST(
           data: {
             userId: document.uploaderId,
             title: "Dokumen Ditolak",
-            message: `Dokumen "${document.title}" (${document.documentNumber}) ditolak pada tahap ${currentStep.stepName} oleh ${user.name}.${commentSuffix}`,
+            message: `Dokumen "${document.title}" (${document.documentNumber}) ditolak oleh ${user.name} (${currentStep.stepName}).${commentSuffix}`,
             type: "DOCUMENT_REJECTED",
             referenceId: document.id,
           },
         });
 
         return NextResponse.json({
-          message: `Dokumen ditolak pada tahap "${currentStep.stepName}".`,
+          message: `Dokumen ditolak (${currentStep.stepName}).`,
           data: rejectedDoc,
         });
       }
 
-      // Cek apakah masih ada tahap berikutnya
-      const remainingSteps = pendingSteps.slice(1);
+      // Cek apakah masih ada pihak penyetuju lain yang statusnya PENDING
+      const remainingSteps = pendingSteps.filter((s) => s.id !== currentStep.id);
       if (remainingSteps.length > 0) {
-        const nextStep = remainingSteps[0];
-        const nextApprovers = await prisma.user.findMany({
-          where: {
-            isActive: true,
-            ...(nextStep.approverUserId
-              ? { id: nextStep.approverUserId }
-              : {
-                  role: { name: nextStep.approverRole },
-                  ...(nextStep.approverSubRole ? { subRole: nextStep.approverSubRole } : {}),
-                }),
-          },
-          select: { id: true },
-        });
-
-        if (nextApprovers.length > 0) {
-          await prisma.notification.createMany({
-            data: nextApprovers.map((u) => ({
-              userId: u.id,
-              title: `Giliran Approval: ${nextStep.stepName}`,
-              message: `Dokumen "${document.title}" (${document.documentNumber}) telah disetujui pada tahap ${currentStep.stepOrder} dan menunggu persetujuan Anda (${nextStep.stepName}).`,
-              type: "DOCUMENT_APPROVAL_REQUEST",
-              referenceId: document.id,
-            })),
-          });
-        }
-
         return NextResponse.json({
-          message: `Tahap "${currentStep.stepName}" disetujui! Dilanjutkan ke tahap "${nextStep.stepName}".`,
+          message: `Persetujuan "${currentStep.stepName}" berhasil dicatat! Menunggu ${remainingSteps.length} pihak penyetuju lainnya.`,
         });
       }
     } else if (user.role !== "SUPERADMIN" && user.role !== "YAYASAN") {

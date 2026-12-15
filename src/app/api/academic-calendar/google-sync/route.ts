@@ -58,6 +58,7 @@ function parseIcsEvents(icsContent: string) {
   const unfolded = icsContent.replace(/\r?\n[ \t]/g, "");
   const lines = unfolded.split(/\r?\n/);
 
+  let calendarName = "";
   const events: Array<{
     uid: string;
     summary: string;
@@ -73,8 +74,13 @@ function parseIcsEvents(icsContent: string) {
   let description = "";
   let dtStartRaw = "";
   let dtEndRaw = "";
+  let status = "";
 
   for (const line of lines) {
+    if (!inEvent && line.startsWith("X-WR-CALNAME:")) {
+      calendarName = unescapeIcsText(line.slice("X-WR-CALNAME:".length).trim());
+      continue;
+    }
     if (line === "BEGIN:VEVENT") {
       inEvent = true;
       uid = "";
@@ -82,10 +88,11 @@ function parseIcsEvents(icsContent: string) {
       description = "";
       dtStartRaw = "";
       dtEndRaw = "";
+      status = "";
       continue;
     }
     if (line === "END:VEVENT") {
-      if (inEvent && uid && summary && dtStartRaw) {
+      if (inEvent && uid && summary && dtStartRaw && status.toUpperCase() !== "CANCELLED") {
         const startDate = parseIcsDate(dtStartRaw);
         let endDate = dtEndRaw ? parseIcsDate(dtEndRaw) : null;
         const isAllDay = /^\d{8}$/.test(dtStartRaw.trim());
@@ -123,9 +130,10 @@ function parseIcsEvents(icsContent: string) {
     else if (keyPart === "DESCRIPTION") description = valPart.trim();
     else if (keyPart === "DTSTART") dtStartRaw = valPart.trim();
     else if (keyPart === "DTEND") dtEndRaw = valPart.trim();
+    else if (keyPart === "STATUS") status = valPart.trim();
   }
 
-  return events;
+  return { calendarName, events };
 }
 
 export async function GET() {
@@ -184,7 +192,8 @@ export async function POST(req: Request) {
         const res = await fetch(INDONESIAN_HOLIDAY_ICS, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const icsText = await res.text();
-        const parsed = parseIcsEvents(icsText).filter((e) => e.endDate >= minDate);
+        const { events: parsedRaw } = parseIcsEvents(icsText);
+        const parsed = parsedRaw.filter((e) => e.endDate >= minDate);
 
         for (const ev of parsed) {
           const extId = `HOLIDAY_${ev.uid}`;
@@ -227,7 +236,14 @@ export async function POST(req: Request) {
         if (!icsText.includes("BEGIN:VCALENDAR")) {
           throw new Error("URL tidak mengembalikan format iCal (.ics) yang valid.");
         }
-        const parsed = parseIcsEvents(icsText).filter((e) => e.endDate >= minDate);
+        const { calendarName, events: parsedRaw } = parseIcsEvents(icsText);
+        const parsed = parsedRaw.filter((e) => e.endDate >= minDate);
+
+        if (parsedRaw.length === 0) {
+          errors.push(
+            `Kalender "${calendarName || "Google Calendar"}" berhasil diakses, tetapi berisi 0 acara (VEVENT). Pastikan kalender sudah memiliki acara dan izin publiknya disetel ke "Lihat semua detail acara" (bukan hanya lihat waktu kosong/sibuk), atau gunakan "Alamat rahasia dalam format iCal" (private-.../basic.ics).`
+          );
+        }
 
         for (const ev of parsed) {
           const extId = `GCAL_${ev.uid}`;

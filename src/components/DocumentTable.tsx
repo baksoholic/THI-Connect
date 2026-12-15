@@ -444,9 +444,18 @@ export default function DocumentTable({
                         {doc.approvalSteps && doc.approvalSteps.length > 0 && (
                           <div className="text-[10px] text-gray-500 mt-1">
                             {(() => {
-                              const pending = doc.approvalSteps.find((s) => s.status === "PENDING");
-                              if (!pending) return `Selesai (${doc.approvalSteps.length} tahap)`;
-                              return `Tahap ${pending.stepOrder}/${doc.approvalSteps.length}: ${pending.stepName}`;
+                              const approvedCount = doc.approvalSteps.filter(
+                                (s) => s.status === "APPROVED"
+                              ).length;
+                              const pendingList = doc.approvalSteps.filter(
+                                (s) => s.status === "PENDING"
+                              );
+                              if (pendingList.length === 0) {
+                                return `Selesai (${approvedCount}/${doc.approvalSteps.length} menyetujui)`;
+                              }
+                              return `${approvedCount}/${doc.approvalSteps.length} Menyetujui • Menunggu ${pendingList
+                                .map((s) => s.stepName)
+                                .join(", ")}`;
                             })()}
                           </div>
                         )}
@@ -561,23 +570,25 @@ export default function DocumentTable({
                               </button>
                             )}
 
-                          {/* Tombol Approve/Reject sesuai tahap aktif atau Superadmin */}
+                          {/* Tombol Approve/Reject Paralel sesuai pihak penyetuju atau Superadmin */}
                           {(() => {
-                            const pendingStep = doc.approvalSteps?.find(
+                            const hasAnyPending = doc.approvalSteps?.some(
                               (s) => s.status === "PENDING"
                             );
-                            const canApproveStep =
-                              pendingStep &&
-                              (isSuperadmin ||
-                                (pendingStep.approverRole === user.role &&
-                                  (!pendingStep.approverSubRole ||
-                                    pendingStep.approverSubRole === user.subRole)));
+                            const matchingPendingStep = doc.approvalSteps?.find(
+                              (s) =>
+                                s.status === "PENDING" &&
+                                (isSuperadmin ||
+                                  (s.approverRole === user.role &&
+                                    (!s.approverSubRole ||
+                                      s.approverSubRole === user.subRole)))
+                            );
                             const canLegacyApprove =
-                              !pendingStep &&
+                              !hasAnyPending &&
                               doc.status === "SUBMITTED" &&
                               (isSuperadmin || isYayasan);
 
-                            if (!canApproveStep && !canLegacyApprove) return null;
+                            if (!matchingPendingStep && !canLegacyApprove) return null;
                             return (
                               <>
                                 <button
