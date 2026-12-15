@@ -35,6 +35,7 @@ export interface DocumentItem {
   id: string;
   documentNumber: string;
   title: string;
+  description?: string | null;
   category: string;
   scope?: string;
   isPublic?: boolean;

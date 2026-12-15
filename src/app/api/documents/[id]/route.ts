@@ -35,7 +35,7 @@ export async function PATCH(
 
   try {
     const body = await req.json();
-    const { category, scope, isPublic } = body;
+    const { category, scope, isPublic, description } = body;
 
     if (!category || typeof category !== "string") {
       return NextResponse.json(
@@ -83,6 +83,9 @@ export async function PATCH(
         category,
         ...(scope ? { scope } : {}),
         ...(typeof isPublic === "boolean" ? { isPublic } : {}),
+        ...(description !== undefined
+          ? { description: description ? String(description).trim() : null }
+          : {}),
       },
     });
 

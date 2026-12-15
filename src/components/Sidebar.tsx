@@ -262,7 +262,7 @@ export default function Sidebar({
           external: true,
         },
         {
-          name: "Data Foto & Video Kegiatan",
+          name: "Cloud Storage Foto & Video Kegiatan",
           href: "https://storage.thi.web.id",
           icon: Images,
           show: true,

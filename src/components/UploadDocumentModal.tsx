@@ -20,6 +20,7 @@ export default function UploadDocumentModal({
 }: UploadDocumentModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [category, setCategory] = useState("SURAT_MASUK");
   const [documentNumber, setDocumentNumber] = useState("");
   const [isPublic, setIsPublic] = useState(false);
@@ -69,6 +70,9 @@ export default function UploadDocumentModal({
       const formData = new FormData();
       formData.append("file", file);
       formData.append("title", title);
+      if (description.trim()) {
+        formData.append("description", description.trim());
+      }
       formData.append("category", category);
       formData.append("isPublic", String(isPublic));
       if (documentNumber.trim()) {
@@ -190,6 +194,20 @@ export default function UploadDocumentModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          {/* Deskripsi / Pokok Isi Dokumen */}
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">
+              Deskripsi Dokumen <span className="text-gray-400">(Opsional)</span>
+            </label>
+            <textarea
+              rows={2}
+              placeholder="Terangkan isi dokumen, misalnya untuk Notulensi Rapat: pokok pembahasan & keputusan rapat..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full text-xs px-3.5 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 

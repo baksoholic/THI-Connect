@@ -26,6 +26,7 @@ export async function GET(req: Request) {
     if (search) {
       whereClause.OR = [
         { title: { contains: search } },
+        { description: { contains: search } },
         { documentNumber: { contains: search } },
         { storedFilename: { contains: search } },
       ];
@@ -139,6 +140,7 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
     const title = formData.get("title") as string;
+    const description = formData.get("description") as string | null;
     const category = formData.get("category") as string;
     const rawDocNumber = formData.get("documentNumber") as string | null;
 
@@ -196,6 +198,7 @@ export async function POST(req: Request) {
       data: {
         documentNumber,
         title,
+        description: description?.trim() || null,
         category,
         scope,
         isPublic,

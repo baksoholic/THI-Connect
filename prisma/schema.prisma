@@ -97,6 +97,7 @@ model Document {
   id                 String           @id @default(uuid())
   documentNumber     String           @unique @map("document_number")
   title              String
+  description        String?
   category           String           // SURAT_MASUK, SURAT_KELUAR, LAPORAN_BULANAN, LAPORAN_KEUANGAN, LAPORAN_KEGIATAN, LAINNYA
   scope              String           @default("YAYASAN") // "YAYASAN" atau "INTERNAL_UNIT" (untuk Staff TU Unit)
   isPublic           Boolean          @default(false) @map("is_public")

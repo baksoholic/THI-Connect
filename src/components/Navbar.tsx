@@ -175,7 +175,7 @@ export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
                     url: "https://perpustakaan.thi.web.id",
                   },
                   {
-                    name: "Manajemen Data Foto & Video Kegiatan",
+                    name: "Cloud Storage Foto & Video Kegiatan",
                     url: "https://storage.thi.web.id",
                   },
                 ].map((app) => (

@@ -79,6 +79,7 @@ export default function DocumentTable({
   const [newDocCategory, setNewDocCategory] = useState("");
   const [newDocScope, setNewDocScope] = useState("YAYASAN");
   const [newDocIsPublic, setNewDocIsPublic] = useState(false);
+  const [newDocDescription, setNewDocDescription] = useState("");
   const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string; direction?: string }>>([]);
 
   useEffect(() => {
@@ -107,6 +108,7 @@ export default function DocumentTable({
       const matchSearch =
         search === "" ||
         doc.title.toLowerCase().includes(search.toLowerCase()) ||
+        (doc.description || "").toLowerCase().includes(search.toLowerCase()) ||
         doc.documentNumber.toLowerCase().includes(search.toLowerCase()) ||
         doc.storedFilename.toLowerCase().includes(search.toLowerCase()) ||
         doc.unit?.name.toLowerCase().includes(search.toLowerCase());
@@ -234,6 +236,7 @@ export default function DocumentTable({
     setNewDocCategory(doc.category);
     setNewDocScope(doc.scope || "YAYASAN");
     setNewDocIsPublic(Boolean(doc.isPublic));
+    setNewDocDescription(doc.description || "");
   };
 
   const submitEditDocumentType = async (e: React.FormEvent) => {
@@ -248,6 +251,7 @@ export default function DocumentTable({
           category: newDocCategory,
           scope: newDocScope,
           isPublic: newDocIsPublic,
+          description: newDocDescription,
         }),
       });
       const data = await res.json();
@@ -417,6 +421,14 @@ export default function DocumentTable({
                             <p className="font-semibold text-gray-900 mt-1 leading-snug">
                               {doc.title}
                             </p>
+                            {doc.description && (
+                              <p
+                                className="text-[11px] text-gray-600 mt-0.5 line-clamp-2 leading-relaxed"
+                                title={doc.description}
+                              >
+                                {doc.description}
+                              </p>
+                            )}
                             <span className="text-[10px] text-gray-400 block mt-0.5">
                               Oleh: {doc.uploader?.name || "Sistem"} &bull;{" "}
                               {new Date(doc.createdAt).toLocaleDateString("id-ID", {
@@ -931,6 +943,19 @@ export default function DocumentTable({
                   <option value="YAYASAN">Dokumen Yayasan</option>
                   <option value="INTERNAL_UNIT">Internal Unit</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1.5">
+                  Deskripsi Dokumen
+                </label>
+                <textarea
+                  rows={2}
+                  value={newDocDescription}
+                  onChange={(e) => setNewDocDescription(e.target.value)}
+                  placeholder="Keterangan isi dokumen / pokok pembahasan rapat..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                />
               </div>
 
               <label className="flex items-center gap-2 font-semibold text-teal-800 bg-teal-50 p-3 rounded-xl border border-teal-200 cursor-pointer">
