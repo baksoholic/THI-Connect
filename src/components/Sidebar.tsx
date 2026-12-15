@@ -30,6 +30,7 @@ import {
   BookOpen,
   UserCheck,
   CheckCircle2,
+  Images,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
@@ -257,6 +258,13 @@ export default function Sidebar({
           name: "Perpustakaan SMPIT THI",
           href: "https://perpustakaan.thi.web.id",
           icon: BookOpen,
+          show: true,
+          external: true,
+        },
+        {
+          name: "Data Foto & Video Kegiatan",
+          href: "https://storage.thi.web.id",
+          icon: Images,
           show: true,
           external: true,
         },

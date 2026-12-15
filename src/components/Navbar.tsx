@@ -174,6 +174,10 @@ export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
                     name: "Perpustakaan SMPIT Tunas Harapan Ilahi",
                     url: "https://perpustakaan.thi.web.id",
                   },
+                  {
+                    name: "Manajemen Data Foto & Video Kegiatan",
+                    url: "https://storage.thi.web.id",
+                  },
                 ].map((app) => (
                   <a
                     key={app.url}
