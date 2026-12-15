@@ -26,6 +26,10 @@ import {
   X,
   CalendarDays,
   Tags,
+  ExternalLink,
+  BookOpen,
+  UserCheck,
+  CheckCircle2,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
@@ -43,6 +47,7 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   show: boolean;
   matchExact?: boolean;
+  external?: boolean;
 }
 
 interface NavGroup {
@@ -74,6 +79,7 @@ export default function Sidebar({
     kpi: true,
     master: true,
     system: true,
+    portal: true,
   });
 
   const toggleGroup = (id: string) => {
@@ -222,6 +228,40 @@ export default function Sidebar({
         },
       ],
     },
+    {
+      id: "portal",
+      label: "PORTAL APLIKASI THI",
+      items: [
+        {
+          name: "KPI & Manajemen Dokumen",
+          href: "https://connect.thi.web.id",
+          icon: LayoutDashboard,
+          show: true,
+          external: true,
+        },
+        {
+          name: "Manajemen Approval Bidang",
+          href: "https://approval.thi.web.id",
+          icon: CheckCircle2,
+          show: true,
+          external: true,
+        },
+        {
+          name: "HRMS YPI THI",
+          href: "https://hrms.thi.web.id",
+          icon: UserCheck,
+          show: true,
+          external: true,
+        },
+        {
+          name: "Perpustakaan SMPIT THI",
+          href: "https://perpustakaan.thi.web.id",
+          icon: BookOpen,
+          show: true,
+          external: true,
+        },
+      ],
+    },
   ];
 
   const isItemActive = (item: NavItem) => {
@@ -321,8 +361,33 @@ export default function Sidebar({
                 {(isOpen || (collapsed && !isMobile)) && (
                   <nav className="space-y-0.5 mt-1">
                     {visibleItems.map((item) => {
-                      const active = isItemActive(item);
+                      const active = !item.external && isItemActive(item);
                       const Icon = item.icon;
+                      if (item.external) {
+                        return (
+                          <a
+                            key={item.href}
+                            href={item.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={isMobile ? onCloseMobile : undefined}
+                            title={collapsed && !isMobile ? item.name : item.href}
+                            className={`flex items-center ${
+                              collapsed && !isMobile ? "justify-center px-2" : "justify-between px-3"
+                            } py-2 rounded-xl text-xs font-medium text-[#1F2937] hover:text-[#005929] hover:bg-[#E8F4ED]/70 transition-all`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Icon className="w-4 h-4 shrink-0 text-[#087A50]" />
+                              {(!collapsed || isMobile) && (
+                                <span className="truncate">{item.name}</span>
+                              )}
+                            </span>
+                            {(!collapsed || isMobile) && (
+                              <ExternalLink className="w-3 h-3 shrink-0 text-[#6B7280]" />
+                            )}
+                          </a>
+                        );
+                      }
                       return (
                         <Link
                           key={item.href}
