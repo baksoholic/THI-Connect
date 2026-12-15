@@ -579,9 +579,11 @@ export default function DocumentTable({
                               (s) =>
                                 s.status === "PENDING" &&
                                 (isSuperadmin ||
-                                  (s.approverRole === user.role &&
-                                    (!s.approverSubRole ||
-                                      s.approverSubRole === user.subRole)))
+                                  (s.approverUserId
+                                    ? s.approverUserId === user.id
+                                    : s.approverRole === user.role &&
+                                      (!s.approverSubRole ||
+                                        s.approverSubRole === user.subRole)))
                             );
                             const canLegacyApprove =
                               !hasAnyPending &&

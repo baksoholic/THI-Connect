@@ -12,9 +12,27 @@ export async function GET() {
 
   try {
     const flows = await prisma.approvalFlow.findMany({
-      orderBy: [{ documentCategory: "asc" }, { stepOrder: "asc" }],
+      orderBy: [{ documentCategory: "asc" }, { stepOrder: "asc" }, { createdAt: "asc" }],
     });
-    return NextResponse.json({ data: flows });
+
+    const userIds = Array.from(
+      new Set(flows.map((f) => f.approverUserId).filter((id): id is string => Boolean(id)))
+    );
+    const users =
+      userIds.length > 0
+        ? await prisma.user.findMany({
+            where: { id: { in: userIds } },
+            select: { id: true, name: true, email: true },
+          })
+        : [];
+    const userMap = new Map(users.map((u) => [u.id, u]));
+
+    const enriched = flows.map((f) => ({
+      ...f,
+      approverUser: f.approverUserId ? userMap.get(f.approverUserId) || null : null,
+    }));
+
+    return NextResponse.json({ data: enriched });
   } catch (error: any) {
     return NextResponse.json(
       { message: "Gagal memuat alur persetujuan.", error: error.message },
@@ -40,30 +58,21 @@ export async function POST(req: Request) {
     const { documentCategory, stepOrder, stepName, approverRole, approverSubRole, approverUserId } =
       await req.json();
 
-    if (!documentCategory || !stepOrder || !stepName || !approverRole) {
+    if (!documentCategory || !stepName || !approverRole) {
       return NextResponse.json(
-        { message: "Kategori dokumen, urutan tahap, nama tahap, dan peran penyetuju wajib diisi." },
+        { message: "Kategori dokumen, nama persetujuan, dan peran penyetuju wajib diisi." },
         { status: 400 }
       );
     }
 
-    const saved = await prisma.approvalFlow.upsert({
-      where: {
-        documentCategory_stepOrder: {
-          documentCategory,
-          stepOrder: Number(stepOrder),
-        },
-      },
-      update: {
-        stepName: stepName.trim(),
-        approverRole,
-        approverSubRole: approverSubRole || null,
-        approverUserId: approverUserId || null,
-        isActive: true,
-      },
-      create: {
+    const existingCount = await prisma.approvalFlow.count({
+      where: { documentCategory },
+    });
+
+    const saved = await prisma.approvalFlow.create({
+      data: {
         documentCategory,
-        stepOrder: Number(stepOrder),
+        stepOrder: Number(stepOrder) || existingCount + 1,
         stepName: stepName.trim(),
         approverRole,
         approverSubRole: approverSubRole || null,
@@ -73,7 +82,7 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({
-      message: "Tahap alur persetujuan berhasil disimpan.",
+      message: "Pihak penyetuju berhasil ditambahkan ke alur paralel.",
       data: saved,
     });
   } catch (error: any) {

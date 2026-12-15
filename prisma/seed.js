@@ -187,16 +187,15 @@ async function main() {
   ];
 
   for (const f of defaultFlows) {
-    await prisma.approvalFlow.upsert({
+    const exists = await prisma.approvalFlow.findFirst({
       where: {
-        documentCategory_stepOrder: {
-          documentCategory: f.documentCategory,
-          stepOrder: f.stepOrder,
-        },
+        documentCategory: f.documentCategory,
+        stepName: f.stepName,
       },
-      update: {},
-      create: f,
     });
+    if (!exists) {
+      await prisma.approvalFlow.create({ data: f });
+    }
   }
 
   // 5. Periode Penilaian Tahun Pelajaran 2026/2027 (Juli 2026 - Juni 2027)

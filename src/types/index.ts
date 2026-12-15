@@ -84,6 +84,7 @@ export interface DocumentItem {
     stepName: string;
     approverRole: string;
     approverSubRole?: string | null;
+    approverUserId?: string | null;
     status: string;
     notes?: string | null;
     actedAt?: Date | string | null;

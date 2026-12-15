@@ -10,6 +10,15 @@ interface ApprovalFlowItem {
   stepName: string;
   approverRole: string;
   approverSubRole?: string | null;
+  approverUserId?: string | null;
+  approverUser?: { id: string; name: string; email: string } | null;
+}
+
+interface ActiveUserOption {
+  id: string;
+  name: string;
+  email: string;
+  role: { name: string };
 }
 
 const CATEGORIES = [
@@ -25,11 +34,12 @@ const CATEGORIES = [
 export default function ApprovalFlowSettingsSection() {
   const [flows, setFlows] = useState<ApprovalFlowItem[]>([]);
   const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string }>>([]);
+  const [usersList, setUsersList] = useState<ActiveUserOption[]>([]);
   const [documentCategory, setDocumentCategory] = useState("PROPOSAL");
-  const [stepOrder, setStepOrder] = useState("1");
   const [stepName, setStepName] = useState("");
   const [approverRole, setApproverRole] = useState("YAYASAN");
-  const [approverSubRole, setApproverSubRole] = useState("SEKRETARIS");
+  const [approverSubRole, setApproverSubRole] = useState("");
+  const [approverUserId, setApproverUserId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchFlows = async () => {
@@ -52,27 +62,37 @@ export default function ApprovalFlowSettingsSection() {
         if (res.data?.length) setDocTypes(res.data);
       })
       .catch(() => {});
+    fetch("/api/users")
+      .then((r) => (r.ok ? r.json() : { users: [] }))
+      .then((res) => {
+        setUsersList((res.users || []).filter((u: any) => u.isActive !== false));
+      })
+      .catch(() => {});
   }, []);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
     try {
+      const selectedUser = usersList.find((u) => u.id === approverUserId);
+      const effectiveRole = selectedUser ? selectedUser.role.name : approverRole;
+
       const res = await fetch("/api/approval-flows", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           documentCategory,
-          stepOrder: Number(stepOrder),
           stepName,
-          approverRole,
-          approverSubRole: approverRole === "YAYASAN" ? approverSubRole : null,
+          approverRole: effectiveRole,
+          approverSubRole: effectiveRole === "YAYASAN" && !approverUserId ? approverSubRole || null : null,
+          approverUserId: approverUserId || null,
         }),
       });
       const json = await res.json();
       if (!res.ok) alert(json.message);
       else {
         setStepName("");
+        setApproverUserId("");
         fetchFlows();
       }
     } finally {
@@ -93,10 +113,10 @@ export default function ApprovalFlowSettingsSection() {
         </div>
         <div>
           <h2 className="text-base font-bold text-gray-900">
-            5. Pengaturan Alur Persetujuan Berjenjang (Multi-Stage Approval)
+            5. Pengaturan Persetujuan Paralel (Multi-Approver)
           </h2>
           <p className="text-xs text-gray-500">
-            Atur tahapan persetujuan berdasarkan tipe dokumen. Pengurus Yayasan yang ditunjuk otomatis menerima notifikasi.
+            Tambahkan satu atau beberapa pihak/personil penyetuju secara paralel berdasarkan tipe dokumen. Seluruh pihak yang terdaftar akan langsung menerima notifikasi secara bersamaan.
           </p>
         </div>
       </div>
@@ -124,23 +144,11 @@ export default function ApprovalFlowSettingsSection() {
           </select>
         </div>
 
-        <div>
-          <label className="block font-semibold text-gray-700 mb-1">Tahap Ke-</label>
-          <input
-            type="number"
-            min="1"
-            required
-            value={stepOrder}
-            onChange={(e) => setStepOrder(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
-          />
-        </div>
-
-        <div className="sm:col-span-3">
-          <label className="block font-semibold text-gray-700 mb-1">Nama Tahap</label>
+        <div className="sm:col-span-4">
+          <label className="block font-semibold text-gray-700 mb-1">Label Persetujuan</label>
           <input
             required
-            placeholder="Contoh: Persetujuan Bendahara Yayasan"
+            placeholder="Contoh: Persetujuan Bendahara Yayasan / Kabid Pendidikan"
             value={stepName}
             onChange={(e) => setStepName(e.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
@@ -148,14 +156,34 @@ export default function ApprovalFlowSettingsSection() {
         </div>
 
         <div className="sm:col-span-2">
+          <label className="block font-semibold text-gray-700 mb-1">
+            Personil Spesifik (Opsional)
+          </label>
+          <select
+            value={approverUserId}
+            onChange={(e) => setApproverUserId(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+          >
+            <option value="">-- Berdasarkan Role / Jabatan --</option>
+            {usersList.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name} ({u.role.name})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="sm:col-span-2">
           <label className="block font-semibold text-gray-700 mb-1">Role Penyetuju</label>
           <select
+            disabled={Boolean(approverUserId)}
             value={approverRole}
             onChange={(e) => setApproverRole(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+            className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white disabled:opacity-50"
           >
             <option value="KEPALA_BIDANG">Kepala Bidang</option>
             <option value="YAYASAN">Pengurus Yayasan</option>
+            <option value="KEPALA_UNIT">Kepala Unit</option>
             <option value="SUPERADMIN">Super Admin</option>
           </select>
         </div>
@@ -165,7 +193,7 @@ export default function ApprovalFlowSettingsSection() {
             Jabatan Yayasan (Opsional)
           </label>
           <select
-            disabled={approverRole !== "YAYASAN"}
+            disabled={Boolean(approverUserId) || approverRole !== "YAYASAN"}
             value={approverSubRole}
             onChange={(e) => setApproverSubRole(e.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white disabled:opacity-50"
@@ -177,14 +205,14 @@ export default function ApprovalFlowSettingsSection() {
           </select>
         </div>
 
-        <div className="sm:col-span-2 flex items-end">
+        <div className="sm:col-span-6 flex justify-end pt-1">
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full py-2 px-4 bg-[#005929] hover:bg-[#00834A] text-white font-bold rounded-xl inline-flex items-center justify-center gap-1.5"
+            className="py-2 px-5 bg-[#005929] hover:bg-[#00834A] text-white font-bold rounded-xl inline-flex items-center justify-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            Simpan Tahap
+            Tambah Pihak Penyetuju
           </button>
         </div>
       </form>
@@ -193,7 +221,7 @@ export default function ApprovalFlowSettingsSection() {
       <div className="space-y-2 max-h-72 overflow-y-auto">
         {flows.length === 0 ? (
           <p className="text-xs text-gray-400 text-center py-4">
-            Belum ada alur persetujuan berjenjang yang dikonfigurasi.
+            Belum ada pihak penyetuju yang dikonfigurasi.
           </p>
         ) : (
           flows.map((f) => (
@@ -201,17 +229,16 @@ export default function ApprovalFlowSettingsSection() {
               key={f.id}
               className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 text-[#005929]">
                   {f.documentCategory}
                 </span>
-                <span className="font-bold text-gray-800">
-                  Tahap {f.stepOrder}: {f.stepName}
-                </span>
+                <span className="font-bold text-gray-800">{f.stepName}</span>
                 <span className="text-[11px] text-gray-500 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#00834A]" />
-                  {f.approverRole}
-                  {f.approverSubRole ? ` (${f.approverSubRole})` : ""}
+                  {f.approverUser
+                    ? `${f.approverUser.name} (${f.approverUser.email})`
+                    : `${f.approverRole}${f.approverSubRole ? ` (${f.approverSubRole})` : ""}`}
                 </span>
               </div>
               <button
