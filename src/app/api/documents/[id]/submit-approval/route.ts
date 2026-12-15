@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { sendApprovalRequestEmail } from "@/lib/mailer";
 import { SessionUser } from "@/types";
 
 /**
@@ -81,7 +82,7 @@ export async function POST(
       data: { status: "IN_REVIEW" },
     });
 
-    // Kirim notifikasi secara PARALEL ke seluruh pihak penyetuju
+    // Kirim notifikasi secara PARALEL ke seluruh pihak penyetuju (In-App + Email SMTP)
     const notifiedUserIds = new Set<string>();
     const notificationsToCreate: Array<{
       userId: string;
@@ -90,6 +91,7 @@ export async function POST(
       type: string;
       referenceId: string;
     }> = [];
+    const emailJobs: Array<Promise<void>> = [];
 
     for (const step of stepsToCreate) {
       const targetUsers = await prisma.user.findMany({
@@ -102,7 +104,7 @@ export async function POST(
                 ...(step.approverSubRole ? { subRole: step.approverSubRole } : {}),
               }),
         },
-        select: { id: true },
+        select: { id: true, name: true, email: true },
       });
 
       for (const u of targetUsers) {
@@ -115,11 +117,26 @@ export async function POST(
           type: "DOCUMENT_APPROVAL_REQUEST",
           referenceId: doc.id,
         });
+        if (u.email) {
+          emailJobs.push(
+            sendApprovalRequestEmail(
+              u.email,
+              u.name,
+              doc.title,
+              doc.documentNumber,
+              user.name,
+              step.stepName
+            )
+          );
+        }
       }
     }
 
     if (notificationsToCreate.length > 0) {
       await prisma.notification.createMany({ data: notificationsToCreate });
+    }
+    if (emailJobs.length > 0) {
+      await Promise.allSettled(emailJobs);
     }
 
     return NextResponse.json({

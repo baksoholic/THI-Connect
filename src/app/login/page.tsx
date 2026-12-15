@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Mail, Lock, LogIn, AlertCircle, Loader2 } from "lucide-react";
+import { Mail, Lock, LogIn, AlertCircle, Loader2, Eye, EyeOff } from "lucide-react";
+
+const REMEMBER_EMAIL_KEY = "thi_connect_remember_email";
 
 function LoginForm() {
   const router = useRouter();
@@ -19,18 +21,43 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState(initialError);
+
+  useEffect(() => {
+    try {
+      const savedEmail = localStorage.getItem(REMEMBER_EMAIL_KEY);
+      if (savedEmail) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const handleCredentialsLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setErrorMessage("");
 
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      if (rememberMe) {
+        localStorage.setItem(REMEMBER_EMAIL_KEY, cleanEmail);
+      } else {
+        localStorage.removeItem(REMEMBER_EMAIL_KEY);
+      }
+    } catch {
+      // ignore
+    }
+
     try {
       const res = await signIn("credentials", {
         redirect: false,
-        email: email.trim().toLowerCase(),
+        email: cleanEmail,
         password,
         callbackUrl,
       });
@@ -41,7 +68,7 @@ function LoginForm() {
         router.push(callbackUrl);
         router.refresh();
       }
-    } catch (err: any) {
+    } catch {
       setErrorMessage("Terjadi kesalahan pada saat login.");
     } finally {
       setIsLoading(false);
@@ -54,32 +81,33 @@ function LoginForm() {
   };
 
   return (
-    <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 border border-emerald-800/20">
+    <div className="relative z-10 max-w-md w-full bg-white/15 backdrop-blur-2xl rounded-3xl shadow-[0_24px_64px_rgba(0,0,0,0.35)] p-7 sm:p-8 border border-white/25 text-white">
       {/* Header & Logo */}
       <div className="text-center mb-6">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#005929] to-[#00834A] flex items-center justify-center text-white font-black text-2xl shadow-lg mx-auto mb-3 border border-[#C6A15B]/50">
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#005929] to-[#087A50] flex items-center justify-center text-white font-black text-xl shadow-lg mx-auto mb-3 border border-[#D6AD50]/60">
           THI
         </div>
-        <h1 className="text-xl font-black text-[#005929] tracking-tight">
+        <h1 className="text-xl font-extrabold text-white tracking-tight">
           THI CONNECT
         </h1>
-        <p className="text-xs text-gray-500 mt-1">
-          Sistem Persuratan, Laporan & KPI Tracking YPI Tunas Harapan Ilahi
+        <p className="text-xs text-emerald-100/85 mt-1">
+          Sistem Persuratan, Laporan &amp; KPI Tracking YPI Tunas Harapan Ilahi
         </p>
       </div>
 
       {errorMessage && (
-        <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 animate-in fade-in">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="mb-5 p-3.5 rounded-2xl bg-rose-500/20 backdrop-blur-md border border-rose-300/40 text-rose-100 text-xs flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-200" />
           <span className="leading-relaxed">{errorMessage}</span>
         </div>
       )}
 
       {/* Google OAuth Button */}
       <button
+        type="button"
         onClick={handleGoogleLogin}
         disabled={isLoading}
-        className="w-full py-2.5 px-4 bg-white border border-gray-300 hover:bg-gray-50 rounded-xl text-xs font-semibold text-gray-700 transition-all flex items-center justify-center gap-2.5 shadow-sm hover:shadow"
+        className="w-full py-2.5 px-4 bg-white/95 hover:bg-white rounded-2xl text-xs font-bold text-[#1F2937] transition-all flex items-center justify-center gap-2.5 shadow-lg hover:shadow-xl disabled:opacity-60"
       >
         <svg className="w-4 h-4" viewBox="0 0 24 24">
           <path
@@ -104,59 +132,87 @@ function LoginForm() {
 
       <div className="relative my-5">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gray-200" />
+          <div className="w-full border-t border-white/20" />
         </div>
         <div className="relative flex justify-center text-[10px] uppercase">
-          <span className="bg-white px-2 text-gray-400 font-semibold tracking-wider">
+          <span className="px-3 text-emerald-100/80 font-semibold tracking-wider bg-[#064e2b]/70 backdrop-blur-md rounded-full py-0.5">
             atau masuk dengan email
           </span>
         </div>
       </div>
 
       {/* Conventional Email / Password Form */}
-      <form onSubmit={handleCredentialsLogin} className="space-y-3.5">
+      <form onSubmit={handleCredentialsLogin} className="space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
+          <label className="block text-xs font-semibold text-emerald-50 mb-1.5">
             Alamat Email
           </label>
           <div className="relative">
-            <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Mail className="w-4 h-4 text-emerald-100/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="email"
               required
               placeholder="nama@tunasharapanilahi.sch.id"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full pl-10 pr-4 py-2.5 text-xs rounded-2xl bg-white/10 border border-white/25 text-white placeholder:text-emerald-100/50 focus:bg-white/20 focus:outline-none focus:ring-2 focus:ring-[#D6AD50]/70 transition-all"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
+          <label className="block text-xs font-semibold text-emerald-50 mb-1.5">
             Kata Sandi
           </label>
           <div className="relative">
-            <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Lock className="w-4 h-4 text-emerald-100/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
-              type="password"
+              type={showPassword ? "text" : "password"}
               required
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full pl-10 pr-10 py-2.5 text-xs rounded-2xl bg-white/10 border border-white/25 text-white placeholder:text-emerald-100/50 focus:bg-white/20 focus:outline-none focus:ring-2 focus:ring-[#D6AD50]/70 transition-all"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-100/70 hover:text-white"
+              aria-label="Tampilkan kata sandi"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
           </div>
+        </div>
+
+        {/* Ingat Saya & Lupa Kata Sandi */}
+        <div className="flex items-center justify-between text-xs pt-0.5">
+          <label className="flex items-center gap-2 text-emerald-50/90 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="rounded border-white/30 bg-white/10 text-[#D6AD50] focus:ring-[#D6AD50]"
+            />
+            <span>Ingat Saya</span>
+          </label>
+
+          <Link
+            href="/forgot-password"
+            className="font-semibold text-[#D6AD50] hover:text-amber-200 hover:underline transition-colors"
+          >
+            Lupa Kata Sandi?
+          </Link>
         </div>
 
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full py-2.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-all shadow-md shadow-emerald-700/20 disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
+          className="w-full py-3 text-xs font-extrabold text-[#022c16] bg-gradient-to-r from-[#D6AD50] to-[#eab308] hover:from-[#e4be63] hover:to-[#facc15] rounded-2xl transition-all shadow-lg shadow-black/20 disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
         >
           {isLoading ? (
             <>
-              <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" />
               Memproses...
             </>
           ) : (
@@ -169,15 +225,18 @@ function LoginForm() {
       </form>
 
       {/* Link ke Registrasi */}
-      <div className="mt-5 text-center">
-        <p className="text-xs text-gray-500">
+      <div className="mt-6 pt-4 border-t border-white/15 text-center space-y-1.5">
+        <p className="text-xs text-emerald-100/80">
           Belum memiliki akun?{" "}
           <Link
             href="/register"
-            className="text-emerald-700 font-semibold hover:underline"
+            className="text-[#D6AD50] font-bold hover:underline"
           >
             Daftar di sini
           </Link>
+        </p>
+        <p className="text-[10px] text-emerald-100/55 italic">
+          &ldquo;Berakar Iman, Bertumbuh Ilmu, Berdampak Mulia.&rdquo;
         </p>
       </div>
     </div>
@@ -186,10 +245,24 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-900 via-emerald-800 to-slate-900">
+    <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-gradient-to-br from-[#022c16] via-[#005929] to-[#043d25] thi-pattern">
+      {/* Ambient Glassmorphism Glow Orbs */}
+      <div
+        className="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-[#087A50]/45 blur-3xl pointer-events-none"
+        aria-hidden="true"
+      />
+      <div
+        className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-[#D6AD50]/25 blur-3xl pointer-events-none"
+        aria-hidden="true"
+      />
+      <div
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-emerald-400/10 blur-3xl pointer-events-none"
+        aria-hidden="true"
+      />
+
       <Suspense
         fallback={
-          <div className="text-white flex items-center gap-2 text-sm">
+          <div className="text-white flex items-center gap-2 text-sm z-10">
             <Loader2 className="w-5 h-5 animate-spin" /> Memuat...
           </div>
         }

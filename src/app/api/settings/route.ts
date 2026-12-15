@@ -7,6 +7,7 @@ import {
   getGdriveConfig,
   getHrmsConfig,
   getOAuthConfig,
+  getSmtpConfig,
   getSetting,
   saveSettings,
 } from "@/lib/settings";
@@ -29,10 +30,11 @@ export async function GET(req: Request) {
   }
 
   try {
-    const [oauthConfig, gdriveConfig, hrmsConfig, institutionName] = await Promise.all([
+    const [oauthConfig, gdriveConfig, hrmsConfig, smtpConfig, institutionName] = await Promise.all([
       getOAuthConfig(),
       getGdriveConfig(),
       getHrmsConfig(),
+      getSmtpConfig(),
       getSetting(SETTING_KEYS.INSTITUTION_NAME, "YPI Tunas Harapan Ilahi"),
     ]);
 
@@ -82,6 +84,15 @@ export async function GET(req: Request) {
       },
       general: {
         institutionName,
+      },
+      smtp: {
+        host: smtpConfig.host,
+        port: String(smtpConfig.port),
+        user: smtpConfig.user,
+        hasPass: Boolean(smtpConfig.pass),
+        passMasked: smtpConfig.pass ? MASKED_SECRET : "",
+        from: smtpConfig.from,
+        isConfigured: smtpConfig.isConfigured,
       },
     });
   } catch (error: any) {
@@ -259,6 +270,48 @@ export async function POST(req: Request) {
         key: SETTING_KEYS.HRMS_AUTO_SYNC_ENABLED,
         value: body.hrmsAutoSyncEnabled ? "true" : "false",
         group: "HRMS",
+      });
+    }
+
+    // 5. SMTP Gmail Settings
+    if (typeof body.smtpHost === "string" && body.smtpHost.trim()) {
+      settingsToSave.push({
+        key: SETTING_KEYS.SMTP_HOST,
+        value: body.smtpHost.trim(),
+        group: "SMTP",
+      });
+    }
+    if (typeof body.smtpPort === "string" && body.smtpPort.trim()) {
+      settingsToSave.push({
+        key: SETTING_KEYS.SMTP_PORT,
+        value: body.smtpPort.trim(),
+        group: "SMTP",
+      });
+    }
+    if (typeof body.smtpUser === "string") {
+      settingsToSave.push({
+        key: SETTING_KEYS.SMTP_USER,
+        value: body.smtpUser.trim(),
+        group: "SMTP",
+      });
+    }
+    if (
+      typeof body.smtpPass === "string" &&
+      body.smtpPass.trim() !== "" &&
+      body.smtpPass !== MASKED_SECRET
+    ) {
+      settingsToSave.push({
+        key: SETTING_KEYS.SMTP_PASS,
+        value: body.smtpPass.trim(),
+        group: "SMTP",
+        isSecret: true,
+      });
+    }
+    if (typeof body.smtpFrom === "string") {
+      settingsToSave.push({
+        key: SETTING_KEYS.SMTP_FROM,
+        value: body.smtpFrom.trim(),
+        group: "SMTP",
       });
     }
 

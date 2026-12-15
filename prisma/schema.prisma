@@ -54,6 +54,8 @@ model User {
   isActive           Boolean             @default(true) @map("is_active")
   roleLocked         Boolean             @default(false) @map("role_locked")
   mustChangePassword Boolean             @default(false) @map("must_change_password")
+  resetToken         String?             @unique @map("reset_token")
+  resetTokenExpires  DateTime?           @map("reset_token_expires")
   subRole            String?             @map("sub_role") // Untuk Yayasan: KETUA, BENDAHARA, SEKRETARIS
   source             String              @default("LOCAL") // "LOCAL" atau "HRMS"
   syncedAt           DateTime?           @map("synced_at")

@@ -23,6 +23,13 @@ export const SETTING_KEYS = {
   HRMS_API_KEY: "HRMS_API_KEY",
   HRMS_WEBHOOK_SECRET: "HRMS_WEBHOOK_SECRET",
   HRMS_AUTO_SYNC_ENABLED: "HRMS_AUTO_SYNC_ENABLED",
+
+  // SMTP Email (Gmail)
+  SMTP_HOST: "SMTP_HOST",
+  SMTP_PORT: "SMTP_PORT",
+  SMTP_USER: "SMTP_USER",
+  SMTP_PASS: "SMTP_PASS",
+  SMTP_FROM: "SMTP_FROM",
 };
 
 /**
@@ -141,6 +148,36 @@ export async function getHrmsConfig() {
     webhookSecret: webhookSecret.trim(),
     autoSyncEnabled: autoSyncEnabled === "true",
     isConfigured: Boolean(apiUrl.trim() || webhookSecret.trim() || apiKey.trim()),
+  };
+}
+
+/**
+ * Mengambil konfigurasi SMTP Gmail aktif (dari DB atau fallback .env)
+ */
+export async function getSmtpConfig() {
+  const [host, port, user, pass, from] = await Promise.all([
+    getSetting(SETTING_KEYS.SMTP_HOST, "smtp.gmail.com"),
+    getSetting(SETTING_KEYS.SMTP_PORT, "587"),
+    getSetting(SETTING_KEYS.SMTP_USER),
+    getSetting(SETTING_KEYS.SMTP_PASS),
+    getSetting(SETTING_KEYS.SMTP_FROM),
+  ]);
+
+  const cleanUser = user.trim();
+  const cleanPass = pass.trim();
+  const cleanFrom =
+    from.trim() ||
+    (cleanUser
+      ? `"YPI Tunas Harapan Ilahi" <${cleanUser}>`
+      : '"YPI Tunas Harapan Ilahi" <noreply@tunasharapanilahi.sch.id>');
+
+  return {
+    host: host.trim() || "smtp.gmail.com",
+    port: Number(port) || 587,
+    user: cleanUser,
+    pass: cleanPass,
+    from: cleanFrom,
+    isConfigured: Boolean(cleanUser && cleanPass),
   };
 }
 

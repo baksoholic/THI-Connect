@@ -16,6 +16,7 @@ import {
   Loader2,
   RefreshCw,
   FolderSync,
+  Mail,
 } from "lucide-react";
 import HrmsIntegrationSection from "@/components/HrmsIntegrationSection";
 import ApprovalFlowSettingsSection from "@/components/ApprovalFlowSettingsSection";
@@ -50,6 +51,20 @@ export default function SettingsPage() {
   const [hrmsWebhookUrl, setHrmsWebhookUrl] = useState("");
   const [hrmsExportApiUrl, setHrmsExportApiUrl] = useState("");
   const [isHrmsConfigured, setIsHrmsConfigured] = useState(false);
+
+  // Form states - SMTP Gmail
+  const [smtpHost, setSmtpHost] = useState("smtp.gmail.com");
+  const [smtpPort, setSmtpPort] = useState("587");
+  const [smtpUser, setSmtpUser] = useState("");
+  const [smtpPass, setSmtpPass] = useState("");
+  const [smtpFrom, setSmtpFrom] = useState("");
+  const [isSmtpConfigured, setIsSmtpConfigured] = useState(false);
+  const [smtpTestEmail, setSmtpTestEmail] = useState("");
+  const [isTestingSmtp, setIsTestingSmtp] = useState(false);
+  const [smtpTestResult, setSmtpTestResult] = useState<{
+    success?: boolean;
+    message?: string;
+  } | null>(null);
 
   // UI status
   const [isLoading, setIsLoading] = useState(true);
@@ -93,6 +108,13 @@ export default function SettingsPage() {
         setHrmsWebhookUrl(data.hrms?.webhookUrl || "");
         setHrmsExportApiUrl(data.hrms?.exportApiUrl || "");
         setIsHrmsConfigured(Boolean(data.hrms?.isConfigured));
+
+        setSmtpHost(data.smtp?.host || "smtp.gmail.com");
+        setSmtpPort(data.smtp?.port || "587");
+        setSmtpUser(data.smtp?.user || "");
+        setSmtpPass(data.smtp?.passMasked || "");
+        setSmtpFrom(data.smtp?.from || "");
+        setIsSmtpConfigured(Boolean(data.smtp?.isConfigured));
       }
     } catch (err) {
       console.error("Gagal mengambil pengaturan:", err);
@@ -180,6 +202,11 @@ export default function SettingsPage() {
           hrmsApiUrl,
           hrmsApiKey,
           hrmsWebhookSecret,
+          smtpHost,
+          smtpPort,
+          smtpUser,
+          smtpPass,
+          smtpFrom,
         }),
       });
 
@@ -587,6 +614,139 @@ export default function SettingsPage() {
 
       {/* SECTION 5: ALUR PERSETUJUAN BERJENJANG */}
       <ApprovalFlowSettingsSection />
+
+      {/* SECTION 6: PENGATURAN EMAIL SMTP GMAIL */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-emerald-50 text-[#005929]">
+              <Mail className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-gray-900">
+                6. Pengaturan Email SMTP Gmail (Notifikasi Approval &amp; Lupa Kata Sandi)
+              </h2>
+              <p className="text-xs text-gray-500">
+                Digunakan untuk mengirim tautan reset kata sandi dan notifikasi email saat ada pengajuan approval baru.
+              </p>
+            </div>
+          </div>
+          <span
+            className={`text-[11px] font-bold px-3 py-1 rounded-full border self-start sm:self-auto ${
+              isSmtpConfigured
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-amber-50 text-amber-700 border-amber-200"
+            }`}
+          >
+            {isSmtpConfigured ? "SMTP Aktif" : "Belum Dikonfigurasi"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">SMTP Host</label>
+            <input
+              type="text"
+              value={smtpHost}
+              onChange={(e) => setSmtpHost(e.target.value)}
+              placeholder="smtp.gmail.com"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">SMTP Port</label>
+            <input
+              type="text"
+              value={smtpPort}
+              onChange={(e) => setSmtpPort(e.target.value)}
+              placeholder="587 (TLS) atau 465 (SSL)"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">
+              Alamat Email Gmail Pengirim (SMTP User)
+            </label>
+            <input
+              type="email"
+              value={smtpUser}
+              onChange={(e) => setSmtpUser(e.target.value)}
+              placeholder="ypitunasharapanilahi@gmail.com"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">
+              App Password Gmail (16 Karakter)
+            </label>
+            <input
+              type="password"
+              value={smtpPass}
+              onChange={(e) => setSmtpPass(e.target.value)}
+              placeholder="xxxx xxxx xxxx xxxx"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 font-mono"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block font-semibold text-gray-700 mb-1">
+              Nama &amp; Alamat Pengirim (From)
+            </label>
+            <input
+              type="text"
+              value={smtpFrom}
+              onChange={(e) => setSmtpFrom(e.target.value)}
+              placeholder='"THI Connect YPI THI" <ypitunasharapanilahi@gmail.com>'
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200"
+            />
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between text-xs">
+          <input
+            type="email"
+            value={smtpTestEmail}
+            onChange={(e) => setSmtpTestEmail(e.target.value)}
+            placeholder={`Email tujuan tes (default: ${user.email})`}
+            className="flex-1 px-3 py-2 rounded-xl border border-gray-200 bg-white"
+          />
+          <button
+            type="button"
+            disabled={isTestingSmtp}
+            onClick={async () => {
+              setIsTestingSmtp(true);
+              setSmtpTestResult(null);
+              try {
+                const res = await fetch("/api/settings/test-smtp", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ testEmail: smtpTestEmail || user.email }),
+                });
+                const json = await res.json();
+                setSmtpTestResult(json);
+              } catch {
+                setSmtpTestResult({ success: false, message: "Gagal menghubungi server." });
+              } finally {
+                setIsTestingSmtp(false);
+              }
+            }}
+            className="px-4 py-2 rounded-xl font-bold bg-[#005929] hover:bg-[#087A50] text-white shrink-0 disabled:opacity-50"
+          >
+            {isTestingSmtp ? "Mengirim Tes..." : "Kirim Email Uji Coba"}
+          </button>
+        </div>
+
+        {smtpTestResult && (
+          <div
+            className={`p-3 rounded-xl border text-xs ${
+              smtpTestResult.success
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-rose-50 border-rose-200 text-rose-800"
+            }`}
+          >
+            {smtpTestResult.message}
+          </div>
+        )}
+      </div>
 
       {/* Bottom Save Bar */}
       <div className="flex justify-end pt-2">
