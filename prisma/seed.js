@@ -458,15 +458,15 @@ async function main() {
 
   // 10. Master Tipe / Jenis Dokumen
   const defaultDocTypes = [
-    { code: 'SURAT_MASUK', name: 'Surat Masuk', description: 'Surat resmi yang diterima dari pihak eksternal atau antar unit', sortOrder: 1 },
-    { code: 'SURAT_KELUAR', name: 'Surat Keluar', description: 'Surat resmi yang diterbitkan oleh unit atau yayasan', sortOrder: 2 },
-    { code: 'APPROVAL', name: 'Approval / Pengajuan Persetujuan', description: 'Dokumen pengajuan persetujuan resmi ke Pengurus Yayasan', sortOrder: 3 },
-    { code: 'NOTULENSI', name: 'Notulensi Rapat', description: 'Catatan resmi hasil rapat koordinasi atau rapat yayasan', sortOrder: 4 },
-    { code: 'LAPORAN_BULANAN', name: 'Laporan Bulanan', description: 'Laporan rutin bulanan unit kerja dan bidang', sortOrder: 5 },
-    { code: 'LAPORAN_KEUANGAN', name: 'Laporan Keuangan', description: 'Laporan realisasi anggaran dan keuangan unit/yayasan', sortOrder: 6 },
-    { code: 'LAPORAN_KEGIATAN', name: 'Laporan Kegiatan', description: 'Laporan pertanggungjawaban pelaksanaan kegiatan', sortOrder: 7 },
-    { code: 'PROPOSAL', name: 'Proposal', description: 'Proposal pengajuan program kerja atau kegiatan baru', sortOrder: 8 },
-    { code: 'LAINNYA', name: 'Lainnya', description: 'Dokumen pendukung atau arsip umum lainnya', sortOrder: 9 },
+    { code: 'SURAT_MASUK', name: 'Surat Masuk', direction: 'MASUK', description: 'Surat resmi yang diterima dari pihak eksternal atau antar unit', sortOrder: 1 },
+    { code: 'SURAT_KELUAR', name: 'Surat Keluar', direction: 'KELUAR', description: 'Surat resmi yang diterbitkan oleh unit atau yayasan', sortOrder: 2 },
+    { code: 'APPROVAL', name: 'Approval / Pengajuan Persetujuan', direction: 'KELUAR', description: 'Dokumen pengajuan persetujuan resmi ke Pengurus Yayasan', sortOrder: 3 },
+    { code: 'NOTULENSI', name: 'Notulensi Rapat', direction: 'BOTH', description: 'Catatan resmi hasil rapat koordinasi atau rapat yayasan', sortOrder: 4 },
+    { code: 'LAPORAN_BULANAN', name: 'Laporan Bulanan', direction: 'MASUK', description: 'Laporan rutin bulanan unit kerja dan bidang', sortOrder: 5 },
+    { code: 'LAPORAN_KEUANGAN', name: 'Laporan Keuangan', direction: 'MASUK', description: 'Laporan realisasi anggaran dan keuangan unit/yayasan', sortOrder: 6 },
+    { code: 'LAPORAN_KEGIATAN', name: 'Laporan Kegiatan', direction: 'MASUK', description: 'Laporan pertanggungjawaban pelaksanaan kegiatan', sortOrder: 7 },
+    { code: 'PROPOSAL', name: 'Proposal', direction: 'KELUAR', description: 'Proposal pengajuan program kerja atau kegiatan baru', sortOrder: 8 },
+    { code: 'LAINNYA', name: 'Lainnya', direction: 'BOTH', description: 'Dokumen pendukung atau arsip umum lainnya', sortOrder: 9 },
   ];
 
   for (const dt of defaultDocTypes) {

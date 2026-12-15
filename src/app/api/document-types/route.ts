@@ -12,10 +12,16 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const includeAll = searchParams.get("all") === "true";
+  const direction = searchParams.get("direction") || "";
 
   try {
+    const where: any = includeAll ? {} : { isActive: true };
+    if (direction === "MASUK" || direction === "KELUAR") {
+      where.direction = { in: [direction, "BOTH"] };
+    }
+
     const types = await prisma.documentType.findMany({
-      where: includeAll ? {} : { isActive: true },
+      where,
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     });
 
@@ -43,13 +49,17 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { code, name, description, sortOrder } = await req.json();
+    const { code, name, direction, description, sortOrder } = await req.json();
     if (!name || !String(name).trim()) {
       return NextResponse.json(
         { message: "Nama tipe dokumen wajib diisi." },
         { status: 400 }
       );
     }
+
+    const validDirection = ["MASUK", "KELUAR", "BOTH"].includes(direction)
+      ? direction
+      : "BOTH";
 
     const cleanCode = (code ? String(code) : String(name))
       .toUpperCase()
@@ -73,6 +83,7 @@ export async function POST(req: Request) {
       data: {
         code: cleanCode,
         name: String(name).trim(),
+        direction: validDirection,
         description: description ? String(description).trim() : null,
         sortOrder: Number(sortOrder) || 0,
         isActive: true,
@@ -106,7 +117,7 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const { id, name, description, isActive, sortOrder } = await req.json();
+    const { id, name, direction, description, isActive, sortOrder } = await req.json();
     if (!id) {
       return NextResponse.json({ message: "ID tipe dokumen wajib diisi." }, { status: 400 });
     }
@@ -115,6 +126,9 @@ export async function PATCH(req: Request) {
       where: { id },
       data: {
         ...(typeof name === "string" && name.trim() ? { name: name.trim() } : {}),
+        ...(direction && ["MASUK", "KELUAR", "BOTH"].includes(direction)
+          ? { direction }
+          : {}),
         ...(description !== undefined
           ? { description: description ? String(description).trim() : null }
           : {}),

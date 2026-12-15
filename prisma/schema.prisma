@@ -245,6 +245,7 @@ model DocumentType {
   id          String   @id @default(uuid())
   code        String   @unique
   name        String
+  direction   String   @default("BOTH") // MASUK, KELUAR, BOTH
   description String?
   isActive    Boolean  @default(true) @map("is_active")
   sortOrder   Int      @default(0) @map("sort_order")

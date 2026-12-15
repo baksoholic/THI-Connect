@@ -9,16 +9,33 @@ interface DocTypeItem {
   id: string;
   code: string;
   name: string;
+  direction: "MASUK" | "KELUAR" | "BOTH";
   description?: string | null;
   isActive: boolean;
   sortOrder: number;
 }
+
+const DIRECTION_META: Record<string, { label: string; badge: string }> = {
+  MASUK: {
+    label: "Dokumen Masuk",
+    badge: "bg-sky-50 text-sky-700 border-sky-200",
+  },
+  KELUAR: {
+    label: "Dokumen Keluar",
+    badge: "bg-amber-50 text-amber-800 border-amber-200",
+  },
+  BOTH: {
+    label: "Masuk & Keluar",
+    badge: "bg-emerald-50 text-[#005929] border-[#005929]/20",
+  },
+};
 
 export default function DocumentTypesMasterPage() {
   const { data: session } = useSession();
   const user = session?.user as SessionUser | undefined;
 
   const [types, setTypes] = useState<DocTypeItem[]>([]);
+  const [directionFilter, setDirectionFilter] = useState<"ALL" | "MASUK" | "KELUAR" | "BOTH">("ALL");
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<DocTypeItem | null>(null);
@@ -27,6 +44,7 @@ export default function DocumentTypesMasterPage() {
   const [form, setForm] = useState({
     code: "",
     name: "",
+    direction: "MASUK" as "MASUK" | "KELUAR" | "BOTH",
     description: "",
     sortOrder: "0",
     isActive: true,
@@ -70,6 +88,7 @@ export default function DocumentTypesMasterPage() {
     setForm({
       code: "",
       name: "",
+      direction: directionFilter === "KELUAR" ? "KELUAR" : directionFilter === "BOTH" ? "BOTH" : "MASUK",
       description: "",
       sortOrder: String(types.length + 1),
       isActive: true,
@@ -82,6 +101,7 @@ export default function DocumentTypesMasterPage() {
     setForm({
       code: item.code,
       name: item.name,
+      direction: item.direction || "BOTH",
       description: item.description || "",
       sortOrder: String(item.sortOrder),
       isActive: item.isActive,
@@ -101,6 +121,7 @@ export default function DocumentTypesMasterPage() {
             ? {
                 id: editing.id,
                 name: form.name,
+                direction: form.direction,
                 description: form.description,
                 sortOrder: Number(form.sortOrder),
                 isActive: form.isActive,
@@ -108,6 +129,7 @@ export default function DocumentTypesMasterPage() {
             : {
                 code: form.code,
                 name: form.name,
+                direction: form.direction,
                 description: form.description,
                 sortOrder: Number(form.sortOrder),
               }
@@ -175,6 +197,38 @@ export default function DocumentTypesMasterPage() {
         </button>
       </div>
 
+      {/* Filter Tabs: Semua / Dokumen Masuk / Dokumen Keluar */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: "ALL", label: `Semua Tipe (${types.length})` },
+          {
+            key: "MASUK",
+            label: `Dokumen Masuk (${types.filter((t) => t.direction === "MASUK").length})`,
+          },
+          {
+            key: "KELUAR",
+            label: `Dokumen Keluar (${types.filter((t) => t.direction === "KELUAR").length})`,
+          },
+          {
+            key: "BOTH",
+            label: `Masuk & Keluar (${types.filter((t) => t.direction === "BOTH").length})`,
+          },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setDirectionFilter(tab.key as any)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors border ${
+              directionFilter === tab.key
+                ? "bg-[#005929] text-white border-[#005929]"
+                : "bg-white text-[#6B7280] border-[#E5E7EB] hover:bg-[#F5F7F6]"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <div className="bg-white rounded-2xl border border-[#E5E7EB] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -183,6 +237,7 @@ export default function DocumentTypesMasterPage() {
                 <th className="px-4 py-3">Urutan</th>
                 <th className="px-4 py-3">Kode</th>
                 <th className="px-4 py-3">Nama Tipe Dokumen</th>
+                <th className="px-4 py-3">Kategori</th>
                 <th className="px-4 py-3">Keterangan</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
@@ -191,24 +246,33 @@ export default function DocumentTypesMasterPage() {
             <tbody className="divide-y divide-[#E5E7EB]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-[#6B7280]">
+                  <td colSpan={7} className="px-4 py-10 text-center text-[#6B7280]">
                     Memuat data tipe dokumen...
                   </td>
                 </tr>
-              ) : types.length === 0 ? (
+              ) : types.filter((t) => directionFilter === "ALL" || t.direction === directionFilter).length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-[#6B7280]">
-                    Belum ada master tipe dokumen.
+                  <td colSpan={7} className="px-4 py-10 text-center text-[#6B7280]">
+                    Belum ada master tipe dokumen pada kategori ini.
                   </td>
                 </tr>
               ) : (
-                types.map((t) => (
+                types
+                  .filter((t) => directionFilter === "ALL" || t.direction === directionFilter)
+                  .map((t) => {
+                    const dirMeta = DIRECTION_META[t.direction] || DIRECTION_META.BOTH;
+                    return (
                   <tr key={t.id} className="hover:bg-[#F5F7F6]/60 transition-colors">
                     <td className="px-4 py-3 font-bold text-[#6B7280] tabular-nums">
                       {t.sortOrder}
                     </td>
                     <td className="px-4 py-3 font-mono font-bold text-[#005929]">{t.code}</td>
                     <td className="px-4 py-3 font-semibold text-[#1F2937]">{t.name}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${dirMeta.badge}`}>
+                        {dirMeta.label}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-[#6B7280] max-w-xs">
                       {t.description || "-"}
                     </td>
@@ -254,7 +318,8 @@ export default function DocumentTypesMasterPage() {
                       </div>
                     </td>
                   </tr>
-                ))
+                    );
+                  })
               )}
             </tbody>
           </table>
@@ -303,6 +368,26 @@ export default function DocumentTypesMasterPage() {
                   placeholder="Contoh: Notulensi Rapat"
                   className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB]"
                 />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#1F2937] mb-1">
+                  Kategori Dokumen *
+                </label>
+                <select
+                  value={form.direction}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      direction: e.target.value as "MASUK" | "KELUAR" | "BOTH",
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white"
+                >
+                  <option value="MASUK">Dokumen Masuk</option>
+                  <option value="KELUAR">Dokumen Keluar</option>
+                  <option value="BOTH">Masuk &amp; Keluar (Umum)</option>
+                </select>
               </div>
 
               <div>
