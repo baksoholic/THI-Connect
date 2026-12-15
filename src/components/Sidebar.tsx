@@ -61,6 +61,7 @@ export default function Sidebar({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const currentCategory = searchParams.get("category") || "";
+  const currentDirection = searchParams.get("direction") || "";
   const currentStatus = searchParams.get("status") || "";
 
   const isSuperadmin = user.role === "SUPERADMIN";
@@ -111,14 +112,14 @@ export default function Sidebar({
           matchExact: true,
         },
         {
-          name: "Surat Masuk",
-          href: "/dashboard/documents?category=SURAT_MASUK",
+          name: "Dokumen Masuk",
+          href: "/dashboard/documents?direction=MASUK",
           icon: Inbox,
           show: true,
         },
         {
-          name: "Surat Keluar",
-          href: "/dashboard/documents?category=SURAT_KELUAR",
+          name: "Dokumen Keluar",
+          href: "/dashboard/documents?direction=KELUAR",
           icon: Send,
           show: true,
         },
@@ -228,14 +229,17 @@ export default function Sidebar({
     if (queryStr) {
       const params = new URLSearchParams(queryStr);
       const qCat = params.get("category") || "";
+      const qDir = params.get("direction") || "";
       const qStatus = params.get("status") || "";
       return (
         pathname === basePath &&
-        ((qCat && currentCategory === qCat) || (qStatus && currentStatus === qStatus))
+        ((qCat && currentCategory === qCat) ||
+          (qDir && currentDirection === qDir) ||
+          (qStatus && currentStatus === qStatus))
       );
     }
     if (item.matchExact && basePath === "/dashboard/documents") {
-      return pathname === basePath && !currentCategory && !currentStatus;
+      return pathname === basePath && !currentCategory && !currentDirection && !currentStatus;
     }
     return pathname === basePath;
   };

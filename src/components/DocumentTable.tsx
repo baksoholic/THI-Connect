@@ -26,6 +26,7 @@ interface DocumentTableProps {
   onRefresh: () => void;
   isArchiveView?: boolean;
   initialCategory?: string;
+  initialDirection?: string;
   initialStatus?: string;
 }
 
@@ -35,15 +36,21 @@ export default function DocumentTable({
   onRefresh,
   isArchiveView = false,
   initialCategory = "",
+  initialDirection = "",
   initialStatus = "",
 }: DocumentTableProps) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [selectedDirection, setSelectedDirection] = useState(initialDirection);
   const [selectedStatus, setSelectedStatus] = useState(initialStatus);
 
   useEffect(() => {
     setSelectedCategory(initialCategory);
   }, [initialCategory]);
+
+  useEffect(() => {
+    setSelectedDirection(initialDirection);
+  }, [initialDirection]);
 
   useEffect(() => {
     setSelectedStatus(initialStatus);
@@ -70,7 +77,7 @@ export default function DocumentTable({
   const [editingTypeDoc, setEditingTypeDoc] = useState<DocumentItem | null>(null);
   const [newDocCategory, setNewDocCategory] = useState("");
   const [newDocScope, setNewDocScope] = useState("YAYASAN");
-  const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string }>>([]);
+  const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string; direction?: string }>>([]);
 
   useEffect(() => {
     fetch("/api/kpi/organization")
@@ -105,6 +112,24 @@ export default function DocumentTable({
       const matchCategory =
         selectedCategory === "" || doc.category === selectedCategory;
 
+      const matchDirection = (() => {
+        if (!selectedDirection) return true;
+        const foundType = docTypes.find((dt) => dt.code === doc.category);
+        if (foundType?.direction) {
+          return foundType.direction === selectedDirection || foundType.direction === "BOTH";
+        }
+        if (selectedDirection === "MASUK") {
+          return (
+            doc.category === "SURAT_MASUK" ||
+            doc.category.startsWith("LAPORAN_")
+          );
+        }
+        if (selectedDirection === "KELUAR") {
+          return doc.category === "SURAT_KELUAR" || doc.category === "PROPOSAL" || doc.category === "APPROVAL";
+        }
+        return true;
+      })();
+
       const matchStatus = selectedStatus === "" || doc.status === selectedStatus;
 
       const matchBidang =
@@ -114,7 +139,7 @@ export default function DocumentTable({
 
       const matchUnit = selectedUnit === "" || doc.unitId === selectedUnit;
 
-      return matchSearch && matchCategory && matchStatus && matchBidang && matchUnit;
+      return matchSearch && matchCategory && matchDirection && matchStatus && matchBidang && matchUnit;
     })
     .sort((a, b) => {
       const timeA = new Date(a.createdAt).getTime();

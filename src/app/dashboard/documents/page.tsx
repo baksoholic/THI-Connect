@@ -12,6 +12,7 @@ function DocumentsContent() {
   const { data: session } = useSession();
   const searchParams = useSearchParams();
   const initialCategory = searchParams.get("category") || "";
+  const initialDirection = searchParams.get("direction") || "";
   const initialStatus = searchParams.get("status") || "";
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -126,6 +127,7 @@ function DocumentsContent() {
           user={user}
           onRefresh={fetchDocuments}
           initialCategory={initialCategory}
+          initialDirection={initialDirection}
           initialStatus={initialStatus}
         />
       )}

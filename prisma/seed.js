@@ -250,8 +250,16 @@ async function main() {
     }
   }
 
-  // 7. Kategori KPI
+  // 7. Kategori KPI (8 Agenda Transformasi + Kategori Operasional)
   const categories = [
+    { name: 'Leadership', description: 'Agenda Transformasi: Kepemimpinan transformasional, tata kelola, dan budaya mutu' },
+    { name: 'Learning', description: 'Agenda Transformasi: Kualitas pembelajaran, kurikulum, dan prestasi akademik siswa' },
+    { name: 'Quran & Character', description: 'Agenda Transformasi: Tahfidz Al-Quran, adab, dan pembinaan karakter islami' },
+    { name: 'Human Capital', description: 'Agenda Transformasi: Kompetensi guru/pegawai, sertifikasi, dan kesejahteraan SDM' },
+    { name: 'Quality & System', description: 'Agenda Transformasi: Standar operasional prosedur (SOP), akreditasi, dan audit mutu' },
+    { name: 'Digital', description: 'Agenda Transformasi: Digitalisasi layanan pendidikan, HRIS, dan tata kelola persuratan' },
+    { name: 'Financial Sustainability', description: 'Agenda Transformasi: Kemandirian finansial, efisiensi anggaran, dan akuntabilitas keuangan' },
+    { name: 'Growth & Partnership', description: 'Agenda Transformasi: Pertumbuhan jumlah siswa, ekspansi unit, dan kemitraan eksternal' },
     { name: 'Akademik & Kurikulum', description: 'Indikator mutu pembelajaran dan hasil belajar' },
     { name: 'Keagamaan & Tahfidz', description: 'Program Al-Quran dan pembentukan karakter islami' },
     { name: 'Tata Kelola & Mutu', description: 'Kepatuhan SOP, audit mutu, dan kepuasan pemangku kepentingan' },
@@ -260,132 +268,15 @@ async function main() {
     { name: 'PPDB & Kemitraan', description: 'Penerimaan peserta didik baru dan kerjasama eksternal' },
   ];
 
-  const catMap = {};
   for (const c of categories) {
-    const created = await prisma.kpiCategory.upsert({
+    await prisma.kpiCategory.upsert({
       where: { name: c.name },
       update: { description: c.description },
       create: c,
     });
-    catMap[c.name] = created.id;
   }
 
-  // 8. Sample KPI Indicators
-  const sampleIndicators = [
-    {
-      code: 'KPI-EDU-01',
-      name: 'Persentase Ketuntasan Target Hafalan Al-Quran Siswa',
-      description: 'Persentase siswa yang mencapai target juz/surat sesuai jenjang kelas',
-      periodId: period2627.id,
-      perspectiveId: perspMap['INTERNAL_PROCESS'],
-      categoryId: catMap['Keagamaan & Tahfidz'],
-      bidangId: unitMap['BID_PENDIDIKAN'],
-      unitId: unitMap['SDIT_THI'],
-      picId: userMap['ypitunasharapanilahi@gmail.com'],
-      measurementUnit: '%',
-      annualTarget: 90,
-      q1Target: 80,
-      q2Target: 85,
-      q3Target: 88,
-      q4Target: 90,
-      weight: 20,
-      indicatorType: 'HIGHER_IS_BETTER',
-      direction: 'POSITIVE',
-      strategicLevel: 'ATP_UNIT',
-    },
-    {
-      code: 'KPI-KEU-01',
-      name: 'Rasio Keterlambatan Pelaporan Keuangan Bulanan',
-      description: 'Jumlah hari keterlambatan penyerahan laporan keuangan unit setelah tanggal 5',
-      periodId: period2627.id,
-      perspectiveId: perspMap['FINANCIAL'],
-      categoryId: catMap['Keuangan & Sarpras'],
-      bidangId: unitMap['BID_KEUANGAN'],
-      unitId: unitMap['BID_KEUANGAN'],
-      picId: userMap['ypitunasharapanilahi@gmail.com'],
-      measurementUnit: 'Hari',
-      annualTarget: 2,
-      q1Target: 2,
-      q2Target: 2,
-      q3Target: 1,
-      q4Target: 1,
-      weight: 20,
-      indicatorType: 'LOWER_IS_BETTER',
-      direction: 'NEGATIVE',
-      strategicLevel: 'ATP_BIDANG',
-    },
-    {
-      code: 'KPI-DIG-01',
-      name: 'Implementasi Digitalisasi Tata Kelola Persuratan & Arsip',
-      description: 'Tahapan milestone adopsi persuratan digital dan repositori cloud yayasan',
-      periodId: period2627.id,
-      perspectiveId: perspMap['INTERNAL_PROCESS'],
-      categoryId: catMap['Tata Kelola & Mutu'],
-      bidangId: unitMap['BID_PENDIDIKAN'],
-      unitId: unitMap['YAYASAN'],
-      picId: userMap['ypitunasharapanilahi@gmail.com'],
-      measurementUnit: 'Tahap',
-      annualTarget: 4,
-      q1Target: 1,
-      q2Target: 2,
-      q3Target: 3,
-      q4Target: 4,
-      weight: 20,
-      indicatorType: 'MILESTONE',
-      direction: 'POSITIVE',
-      strategicLevel: 'STA',
-    },
-    {
-      code: 'KPI-CUS-01',
-      name: 'Indeks Kepuasan Orang Tua & Pencapaian Target PPDB',
-      description: 'Persentase ketercapaian kuota PPDB dan kepuasan wali murid terhadap layanan sekolah',
-      periodId: period2627.id,
-      perspectiveId: perspMap['CUSTOMER'],
-      categoryId: catMap['PPDB & Kemitraan'],
-      bidangId: unitMap['BID_PENDIDIKAN'],
-      unitId: unitMap['SDIT_THI'],
-      picId: userMap['ypitunasharapanilahi@gmail.com'],
-      measurementUnit: '%',
-      annualTarget: 95,
-      q1Target: 85,
-      q2Target: 90,
-      q3Target: 92,
-      q4Target: 95,
-      weight: 20,
-      indicatorType: 'HIGHER_IS_BETTER',
-      direction: 'POSITIVE',
-      strategicLevel: 'ATP_UNIT',
-    },
-    {
-      code: 'KPI-LRN-01',
-      name: 'Realisasi Jam Pelatihan & Sertifikasi Guru/Tendik',
-      description: 'Persentase guru dan tenaga kependidikan yang memenuhi standar kompetensi tahunan',
-      periodId: period2627.id,
-      perspectiveId: perspMap['LEARN_GROWTH'],
-      categoryId: catMap['SDM & Pengembangan Guru'],
-      bidangId: unitMap['BID_PENDIDIKAN'],
-      unitId: unitMap['BID_PENDIDIKAN'],
-      picId: userMap['ypitunasharapanilahi@gmail.com'],
-      measurementUnit: '%',
-      annualTarget: 100,
-      q1Target: 75,
-      q2Target: 85,
-      q3Target: 95,
-      q4Target: 100,
-      weight: 20,
-      indicatorType: 'HIGHER_IS_BETTER',
-      direction: 'POSITIVE',
-      strategicLevel: 'ATP_BIDANG',
-    },
-  ];
-
-  for (const ind of sampleIndicators) {
-    await prisma.kpiIndicator.upsert({
-      where: { code_periodId: { code: ind.code, periodId: ind.periodId } },
-      update: ind,
-      create: ind,
-    });
-  }
+  // (Indikator KPI tidak di-seed default agar tidak mencampuri data KPI real)
 
   // 9. Sample Kalender Akademik TP 2026/2027
   const existingEventsCount = await prisma.academicEvent.count();

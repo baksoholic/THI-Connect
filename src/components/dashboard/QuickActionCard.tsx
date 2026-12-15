@@ -44,11 +44,11 @@ export default function QuickActionCard({ user, onOpenUpload }: QuickActionCardP
           )}
 
           <Link
-            href="/dashboard/documents?category=SURAT_MASUK"
+            href="/dashboard/documents?direction=MASUK"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F5F7F6] hover:bg-[#E8F4ED] text-[#1F2937] hover:text-[#005929] border border-[#E5E7EB] transition-colors"
           >
             <Inbox className="w-3.5 h-3.5 text-[#005929]" />
-            Surat Masuk
+            Dokumen Masuk
           </Link>
 
           {!isStaffTu && (
