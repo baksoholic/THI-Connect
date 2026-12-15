@@ -35,7 +35,7 @@ export async function PATCH(
 
   try {
     const body = await req.json();
-    const { category, scope } = body;
+    const { category, scope, isPublic } = body;
 
     if (!category || typeof category !== "string") {
       return NextResponse.json(
@@ -82,6 +82,7 @@ export async function PATCH(
       data: {
         category,
         ...(scope ? { scope } : {}),
+        ...(typeof isPublic === "boolean" ? { isPublic } : {}),
       },
     });
 

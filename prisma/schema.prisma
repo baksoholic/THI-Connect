@@ -99,6 +99,7 @@ model Document {
   title              String
   category           String           // SURAT_MASUK, SURAT_KELUAR, LAPORAN_BULANAN, LAPORAN_KEUANGAN, LAPORAN_KEGIATAN, LAINNYA
   scope              String           @default("YAYASAN") // "YAYASAN" atau "INTERNAL_UNIT" (untuk Staff TU Unit)
+  isPublic           Boolean          @default(false) @map("is_public")
   originalFilename   String           @map("original_filename")
   storedFilename     String           @map("stored_filename")
   gdriveFileId       String           @map("gdrive_file_id")

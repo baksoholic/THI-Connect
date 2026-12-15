@@ -62,13 +62,23 @@ export async function GET(req: Request) {
     const docScopeWhere: any = {};
     if (user.role === "STAFF_TU") {
       docScopeWhere.AND = [
-        { scope: "INTERNAL_UNIT" },
-        ...(user.unitId ? [{ unitId: user.unitId }] : [{ uploaderId: user.id }]),
+        {
+          OR: [
+            { isPublic: true },
+            {
+              AND: [
+                { scope: "INTERNAL_UNIT" },
+                ...(user.unitId ? [{ unitId: user.unitId }] : [{ uploaderId: user.id }]),
+              ],
+            },
+          ],
+        },
       ];
     } else if (user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG") {
       docScopeWhere.AND = [
         {
           OR: [
+            { isPublic: true },
             { uploaderId: user.id },
             { accesses: { some: { userId: user.id } } },
             ...(user.role === "KEPALA_BIDANG"
@@ -78,7 +88,13 @@ export async function GET(req: Request) {
         },
       ];
     } else if (user.role === "YAYASAN") {
-      docScopeWhere.scope = "YAYASAN";
+      docScopeWhere.OR = [{ scope: "YAYASAN" }, { isPublic: true }];
+    } else if (user.role !== "SUPERADMIN") {
+      docScopeWhere.OR = [
+        { isPublic: true },
+        { uploaderId: user.id },
+        { accesses: { some: { userId: user.id } } },
+      ];
     }
 
     const [allScopedDocs, notifications, auditLogs, activePeriod] = await Promise.all([

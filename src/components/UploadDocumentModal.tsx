@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, UploadCloud, FileText, CheckCircle2, AlertCircle } from "lucide-react";
+import { X, UploadCloud, FileText, CheckCircle2, AlertCircle, Globe } from "lucide-react";
 import { generateStandardizedFilename } from "@/lib/fileNaming";
 import { SessionUser } from "@/types";
 
@@ -22,6 +22,7 @@ export default function UploadDocumentModal({
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("SURAT_MASUK");
   const [documentNumber, setDocumentNumber] = useState("");
+  const [isPublic, setIsPublic] = useState(false);
   const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -69,6 +70,7 @@ export default function UploadDocumentModal({
       formData.append("file", file);
       formData.append("title", title);
       formData.append("category", category);
+      formData.append("isPublic", String(isPublic));
       if (documentNumber.trim()) {
         formData.append("documentNumber", documentNumber);
       }
@@ -237,6 +239,24 @@ export default function UploadDocumentModal({
               />
             </div>
           </div>
+
+          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-teal-50/70 border border-teal-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(e) => setIsPublic(e.target.checked)}
+              className="mt-0.5"
+            />
+            <div className="text-xs">
+              <span className="font-bold text-teal-900 flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-teal-700" />
+                Dokumen Publik (Semua User &amp; Pegawai)
+              </span>
+              <span className="text-[11px] text-teal-700 block mt-0.5">
+                Jika dicentang, dokumen ini dapat dilihat dan diunduh oleh seluruh pengguna termasuk pegawai.
+              </span>
+            </div>
+          </label>
 
           <div className="pt-2 flex justify-end gap-2">
             <button

@@ -42,6 +42,7 @@ export async function GET(req: Request) {
       }
 
       whereClause.OR = [
+        { isPublic: true },
         { uploaderId: targetUser.id },
         { accesses: { some: { userId: targetUser.id } } },
       ];

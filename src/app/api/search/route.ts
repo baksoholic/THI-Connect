@@ -32,12 +32,21 @@ export async function GET(req: Request) {
     };
 
     if (user.role === "STAFF_TU") {
-      docWhere.AND.push({ scope: "INTERNAL_UNIT" });
-      if (user.unitId) docWhere.AND.push({ unitId: user.unitId });
-      else docWhere.AND.push({ uploaderId: user.id });
+      docWhere.AND.push({
+        OR: [
+          { isPublic: true },
+          {
+            AND: [
+              { scope: "INTERNAL_UNIT" },
+              ...(user.unitId ? [{ unitId: user.unitId }] : [{ uploaderId: user.id }]),
+            ],
+          },
+        ],
+      });
     } else if (user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG") {
       docWhere.AND.push({
         OR: [
+          { isPublic: true },
           { uploaderId: user.id },
           { accesses: { some: { userId: user.id } } },
           ...(user.role === "KEPALA_BIDANG"
@@ -46,7 +55,15 @@ export async function GET(req: Request) {
         ],
       });
     } else if (user.role === "YAYASAN") {
-      docWhere.AND.push({ scope: "YAYASAN" });
+      docWhere.AND.push({ OR: [{ scope: "YAYASAN" }, { isPublic: true }] });
+    } else if (user.role !== "SUPERADMIN") {
+      docWhere.AND.push({
+        OR: [
+          { isPublic: true },
+          { uploaderId: user.id },
+          { accesses: { some: { userId: user.id } } },
+        ],
+      });
     }
 
     const documents = await prisma.document.findMany({

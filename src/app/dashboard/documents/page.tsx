@@ -17,7 +17,7 @@ function DocumentsContent() {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"all" | "mine" | "assigned">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "mine" | "assigned" | "public">("all");
 
   const user = session?.user as SessionUser | undefined;
 
@@ -52,6 +52,9 @@ function DocumentsContent() {
     }
     if (activeTab === "assigned") {
       return doc.accesses?.some((a) => a.userId === user.id);
+    }
+    if (activeTab === "public") {
+      return Boolean(doc.isPublic);
     }
     return true;
   });
@@ -113,6 +116,16 @@ function DocumentsContent() {
           >
             Ditugaskan ke Saya (
             {documents.filter((d) => d.accesses?.some((a) => a.userId === user.id)).length})
+          </button>
+          <button
+            onClick={() => setActiveTab("public")}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === "public"
+                ? "bg-teal-100 text-teal-900"
+                : "text-gray-500 hover:bg-gray-100"
+            }`}
+          >
+            Dokumen Publik ({documents.filter((d) => d.isPublic).length})
           </button>
         </div>
       )}

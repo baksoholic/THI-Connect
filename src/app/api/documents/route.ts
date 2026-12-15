@@ -41,13 +41,23 @@ export async function GET(req: Request) {
     // - KEPALA_UNIT & KEPALA_BIDANG: dokumen unggahan sendiri, yang di-assign, atau menunggu approval mereka.
     if (user.role === "STAFF_TU") {
       whereClause.AND = [
-        { scope: "INTERNAL_UNIT" },
-        ...(user.unitId ? [{ unitId: user.unitId }] : [{ uploaderId: user.id }]),
+        {
+          OR: [
+            { isPublic: true },
+            {
+              AND: [
+                { scope: "INTERNAL_UNIT" },
+                ...(user.unitId ? [{ unitId: user.unitId }] : [{ uploaderId: user.id }]),
+              ],
+            },
+          ],
+        },
       ];
     } else if (user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG") {
       whereClause.AND = [
         {
           OR: [
+            { isPublic: true },
             { uploaderId: user.id },
             {
               accesses: {
@@ -61,7 +71,21 @@ export async function GET(req: Request) {
         },
       ];
     } else if (user.role === "YAYASAN") {
-      whereClause.scope = "YAYASAN";
+      whereClause.AND = [
+        {
+          OR: [{ scope: "YAYASAN" }, { isPublic: true }],
+        },
+      ];
+    } else if (user.role !== "SUPERADMIN") {
+      whereClause.AND = [
+        {
+          OR: [
+            { isPublic: true },
+            { uploaderId: user.id },
+            { accesses: { some: { userId: user.id } } },
+          ],
+        },
+      ];
     }
 
     const documents = await prisma.document.findMany({
@@ -140,6 +164,7 @@ export async function POST(req: Request) {
 
     // Scope dokumen: STAFF_TU otomatis INTERNAL_UNIT dengan penomoran terpisah dari Yayasan
     const requestedScope = formData.get("scope") as string | null;
+    const isPublic = formData.get("isPublic") === "true";
     const scope =
       user.role === "STAFF_TU" || requestedScope === "INTERNAL_UNIT"
         ? "INTERNAL_UNIT"
@@ -173,6 +198,7 @@ export async function POST(req: Request) {
         title,
         category,
         scope,
+        isPublic,
         originalFilename: file.name,
         storedFilename,
         gdriveFileId: storageResult.fileId,

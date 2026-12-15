@@ -37,6 +37,7 @@ export interface DocumentItem {
   title: string;
   category: string;
   scope?: string;
+  isPublic?: boolean;
   originalFilename: string;
   storedFilename: string;
   gdriveFileId: string;

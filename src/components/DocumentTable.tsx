@@ -16,6 +16,7 @@ import {
   X,
   XCircle,
   Edit3,
+  Globe,
 } from "lucide-react";
 import { DocumentItem, SessionUser } from "@/types";
 import AssignAccessModal from "./AssignAccessModal";
@@ -77,6 +78,7 @@ export default function DocumentTable({
   const [editingTypeDoc, setEditingTypeDoc] = useState<DocumentItem | null>(null);
   const [newDocCategory, setNewDocCategory] = useState("");
   const [newDocScope, setNewDocScope] = useState("YAYASAN");
+  const [newDocIsPublic, setNewDocIsPublic] = useState(false);
   const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string; direction?: string }>>([]);
 
   useEffect(() => {
@@ -231,6 +233,7 @@ export default function DocumentTable({
     setEditingTypeDoc(doc);
     setNewDocCategory(doc.category);
     setNewDocScope(doc.scope || "YAYASAN");
+    setNewDocIsPublic(Boolean(doc.isPublic));
   };
 
   const submitEditDocumentType = async (e: React.FormEvent) => {
@@ -244,6 +247,7 @@ export default function DocumentTable({
         body: JSON.stringify({
           category: newDocCategory,
           scope: newDocScope,
+          isPublic: newDocIsPublic,
         }),
       });
       const data = await res.json();
@@ -401,6 +405,12 @@ export default function DocumentTable({
                               {doc.scope === "INTERNAL_UNIT" && (
                                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
                                   INTERNAL UNIT
+                                </span>
+                              )}
+                              {doc.isPublic && (
+                                <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                                  <Globe className="w-2.5 h-2.5" />
+                                  PUBLIK
                                 </span>
                               )}
                             </div>
@@ -922,6 +932,16 @@ export default function DocumentTable({
                   <option value="INTERNAL_UNIT">Internal Unit</option>
                 </select>
               </div>
+
+              <label className="flex items-center gap-2 font-semibold text-teal-800 bg-teal-50 p-3 rounded-xl border border-teal-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newDocIsPublic}
+                  onChange={(e) => setNewDocIsPublic(e.target.checked)}
+                />
+                <Globe className="w-3.5 h-3.5 text-teal-700" />
+                Publik (Dapat dilihat semua user &amp; pegawai)
+              </label>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
                 <button
