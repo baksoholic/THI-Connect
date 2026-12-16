@@ -43,6 +43,7 @@ const ROUTE_LABELS: Record<string, string> = {
   organization: "Unit Kerja & Periode",
   calendar: "Kalender Akademik",
   "document-types": "Kategori Surat",
+  logs: "Log Aktivitas",
 };
 
 export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {

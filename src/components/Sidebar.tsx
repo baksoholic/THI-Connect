@@ -31,6 +31,7 @@ import {
   UserCheck,
   CheckCircle2,
   Images,
+  ScrollText,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
@@ -219,6 +220,12 @@ export default function Sidebar({
           name: "Pengaturan",
           href: "/dashboard/settings",
           icon: Settings,
+          show: isSuperadmin,
+        },
+        {
+          name: "Log Aktivitas",
+          href: "/dashboard/logs",
+          icon: ScrollText,
           show: isSuperadmin,
         },
         {
