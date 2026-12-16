@@ -200,6 +200,8 @@ export async function syncUnitsFromHrms(units: HrmsUnitPayload[]) {
   return { total: units.length, saved, errors };
 }
 
+const PROTECTED_SUPERADMIN_EMAILS = new Set(["ypitunasharapanilahi@gmail.com"]);
+
 /**
  * Sinkronisasi data Pengguna / Pegawai dari HRMS (MongoDB) ke database lokal
  */
@@ -271,9 +273,16 @@ export async function syncUsersFromHrms(users: HrmsUserPayload[]) {
             { email },
           ],
         },
+        include: { role: { select: { name: true } } },
       });
 
+      const isProtectedSuperadmin =
+        PROTECTED_SUPERADMIN_EMAILS.has(email) ||
+        (existing && PROTECTED_SUPERADMIN_EMAILS.has(existing.email.toLowerCase())) ||
+        existing?.role?.name === "SUPERADMIN";
+
       if (existing) {
+        const superadminRoleId = roleMap.get("SUPERADMIN");
         await prisma.user.update({
           where: { id: existing.id },
           data: {
@@ -282,14 +291,22 @@ export async function syncUsersFromHrms(users: HrmsUserPayload[]) {
             position: position !== undefined ? position : existing.position,
             name,
             email,
-            // Pertahankan role jika sudah diedit manual oleh Superadmin di THI CONNECT
-            ...(existing.roleLocked ? {} : { roleId }),
+            // Lindungi Superadmin utama & role yang dikunci agar tidak tertimpa oleh HRMS
+            ...(isProtectedSuperadmin
+              ? {
+                  ...(superadminRoleId ? { roleId: superadminRoleId } : {}),
+                  roleLocked: true,
+                  isActive: true,
+                }
+              : existing.roleLocked
+              ? {}
+              : { roleId }),
             unitId: unitId !== null ? unitId : existing.unitId,
             // Jangan menimpa status aktivasi (isActive) yang sudah diatur di THI Connect
             isEmailVerified: true,
             avatarUrl: avatarUrl || existing.avatarUrl,
             ...(passwordHash ? { passwordHash } : {}),
-            source: "HRMS",
+            source: isProtectedSuperadmin ? existing.source : "HRMS",
             syncedAt: new Date(),
           },
         });

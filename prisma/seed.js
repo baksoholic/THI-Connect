@@ -71,6 +71,7 @@ async function main() {
     update: {
       roleId: roleMap['SUPERADMIN'],
       unitId: unitMap['YAYASAN'],
+      roleLocked: true,
       isEmailVerified: true,
       isActive: true,
     },
@@ -80,6 +81,7 @@ async function main() {
       passwordHash: defaultSuperAdminHash,
       roleId: roleMap['SUPERADMIN'],
       unitId: unitMap['YAYASAN'],
+      roleLocked: true,
       isEmailVerified: true,
       isActive: true,
       mustChangePassword: true,
