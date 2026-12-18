@@ -3,6 +3,7 @@
 import React, { useState, Suspense } from "react";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
+import MoodTrackerWidget from "./MoodTrackerWidget";
 import { SessionUser } from "@/types";
 
 interface DashboardShellProps {
@@ -32,6 +33,8 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
           {children}
         </main>
       </div>
+
+      <MoodTrackerWidget userName={user.name} />
     </div>
   );
 }

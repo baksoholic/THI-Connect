@@ -79,6 +79,7 @@ model User {
   kpiEvaluations        KpiEvaluation[]
   workPrograms          WorkProgram[]
   approvalSteps         DocumentApprovalStep[]  @relation("StepApprover")
+  moods                 EmployeeMood[]
 
   @@map("users")
 }
@@ -467,4 +468,20 @@ model DocumentApprovalStep {
 
   @@unique([documentId, stepOrder])
   @@map("document_approval_steps")
+}
+
+model EmployeeMood {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  mood      String   // VERY_HAPPY, HAPPY, NEUTRAL, TIRED, STRESSED
+  note      String?
+  moodDate  String   @map("mood_date") // Format YYYY-MM-DD (Asia/Jakarta)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, moodDate])
+  @@index([moodDate])
+  @@map("employee_moods")
 }
