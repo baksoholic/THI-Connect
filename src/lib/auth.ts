@@ -92,41 +92,29 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
           include: { role: true, unit: true },
         });
 
-        // Jika user belum ada, tolak atau buat akun default menunggu aktivasi role oleh superadmin
+        // Hanya akun yang sudah terdaftar dan aktif yang diizinkan masuk via Google OAuth
         if (!dbUser) {
-          // Cari role default KEPALA_UNIT atau YAYASAN
-          const defaultRole = await prisma.role.findFirst({
-            where: { name: "KEPALA_UNIT" },
-          });
+          return `/login?error=${encodeURIComponent(
+            "Akun Google Anda belum terdaftar di sistem. Silakan hubungi Superadmin."
+          )}`;
+        }
 
-          if (!defaultRole) return false;
+        if (!dbUser.isActive) {
+          return `/login?error=${encodeURIComponent(
+            "Akun Anda tidak punya akses ke aplikasi."
+          )}`;
+        }
 
-          dbUser = await prisma.user.create({
+        // Update googleId & verified status jika akun terdaftar sudah ada
+        if (!dbUser.googleId) {
+          await prisma.user.update({
+            where: { id: dbUser.id },
             data: {
-              email,
-              name: profile.name || "Pengguna Google",
               googleId: account.providerAccountId,
-              isEmailVerified: true, // Google email otomatis verified
-              avatarUrl: (profile as any).picture || null,
-              roleId: defaultRole.id,
+              isEmailVerified: true,
+              avatarUrl: (profile as any).picture || dbUser.avatarUrl,
             },
-            include: { role: true, unit: true },
           });
-        } else {
-          if (!dbUser.isActive) {
-            return `/login?error=${encodeURIComponent("Akun Anda tidak punya akses ke aplikasi.")}`;
-          }
-          // Update googleId & verified status jika sudah ada
-          if (!dbUser.googleId) {
-            await prisma.user.update({
-              where: { id: dbUser.id },
-              data: {
-                googleId: account.providerAccountId,
-                isEmailVerified: true,
-                avatarUrl: (profile as any).picture || dbUser.avatarUrl,
-              },
-            });
-          }
         }
       }
       return true;
