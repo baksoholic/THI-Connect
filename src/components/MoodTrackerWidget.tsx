@@ -68,6 +68,7 @@ export default function MoodTrackerWidget({ userName }: { userName: string }) {
   const [data, setData] = useState<MoodPayload | null>(null);
   const [showPopup, setShowPopup] = useState(false);
   const [isHiddenRight, setIsHiddenRight] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const [animatingKey, setAnimatingKey] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [note, setNote] = useState("");
@@ -90,6 +91,15 @@ export default function MoodTrackerWidget({ userName }: { userName: string }) {
   useEffect(() => {
     fetchMoods();
   }, [fetchMoods]);
+
+  // Auto-hide panel rekap mood ke kanan setelah 3 detik (dijeda saat cursor berada di atas panel)
+  useEffect(() => {
+    if (!data || showPopup || isHiddenRight || isHovered) return;
+    const timer = setTimeout(() => {
+      setIsHiddenRight(true);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [data, showPopup, isHiddenRight, isHovered]);
 
   const handleSelectMood = async (moodKey: MoodOption["key"]) => {
     if (isSaving) return;
@@ -194,9 +204,11 @@ export default function MoodTrackerWidget({ userName }: { userName: string }) {
         </div>
       )}
 
-      {/* 2. FLOATING REKAP MOOD HARIAN DI SISI KANAN (BISA DISEMBUNYIKAN KE KANAN) */}
+      {/* 2. FLOATING REKAP MOOD HARIAN DI SISI KANAN (AUTO-HIDE 3 DETIK & BISA DISEMBUNYIKAN) */}
       {data && (
         <div
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
           className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 transition-transform duration-300 ease-in-out flex items-center ${
             isHiddenRight ? "translate-x-[calc(100%-36px)]" : "translate-x-0"
           }`}
