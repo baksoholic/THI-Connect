@@ -369,19 +369,16 @@ export default function DocumentTable({
           <table className="w-full text-left text-xs text-gray-600">
             <thead className="bg-gray-50/70 text-[11px] uppercase tracking-wider text-gray-400 font-semibold border-b border-gray-200">
               <tr>
-                <th className="px-4 py-3.5">Dokumen & Judul</th>
-                <th className="px-4 py-3.5">Unit / Asal</th>
-                <th className="px-4 py-3.5">Kategori</th>
-                <th className="px-4 py-3.5">Nama File Terstandarisasi</th>
-                <th className="px-4 py-3.5">Status Yayasan</th>
-                <th className="px-4 py-3.5">Penerimaan Unit</th>
-                <th className="px-4 py-3.5 text-right">Aksi</th>
+                <th className="px-3 py-3">Dokumen &amp; Berkas</th>
+                <th className="px-3 py-3">Unit &amp; Kategori</th>
+                <th className="px-3 py-3">Status &amp; Penerimaan</th>
+                <th className="px-3 py-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-gray-400">
+                  <td colSpan={4} className="px-4 py-12 text-center text-gray-400">
                     <FileText className="w-8 h-8 mx-auto mb-2 text-gray-300" />
                     Belum ada dokumen yang sesuai dengan filter atau hak akses Anda.
                   </td>
@@ -395,13 +392,13 @@ export default function DocumentTable({
 
                   return (
                     <tr key={doc.id} className="hover:bg-gray-50/70 transition-colors">
-                      {/* Dokumen & Judul */}
-                      <td className="px-4 py-3.5 max-w-xs">
-                        <div className="flex items-start gap-2.5">
-                          <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700 shrink-0 mt-0.5">
+                      {/* Dokumen, Judul & Hyperlink Nama File */}
+                      <td className="px-3 py-3 max-w-[340px]">
+                        <div className="flex items-start gap-2">
+                          <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 shrink-0 mt-0.5">
                             <FileText className="w-4 h-4" />
                           </div>
-                          <div>
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-mono text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
                                 {doc.documentNumber}
@@ -418,9 +415,17 @@ export default function DocumentTable({
                                 </span>
                               )}
                             </div>
-                            <p className="font-semibold text-gray-900 mt-1 leading-snug">
+
+                            <a
+                              href={doc.gdriveWebViewLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-gray-900 hover:text-[#005929] hover:underline mt-1 leading-snug block break-words"
+                              title="Klik untuk membuka berkas"
+                            >
                               {doc.title}
-                            </p>
+                            </a>
+
                             {doc.description && (
                               <p
                                 className="text-[11px] text-gray-600 mt-0.5 line-clamp-2 leading-relaxed"
@@ -429,147 +434,138 @@ export default function DocumentTable({
                                 {doc.description}
                               </p>
                             )}
-                            <span className="text-[10px] text-gray-400 block mt-0.5">
-                              Oleh: {doc.uploader?.name || "Sistem"} &bull;{" "}
-                              {new Date(doc.createdAt).toLocaleDateString("id-ID", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })}
-                            </span>
+
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[10px] text-gray-400">
+                              <span>
+                                Oleh: {doc.uploader?.name || "Sistem"} &bull;{" "}
+                                {new Date(doc.createdAt).toLocaleDateString("id-ID", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })}
+                              </span>
+                              <span>&bull;</span>
+                              <a
+                                href={doc.gdriveWebViewLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-mono text-[10px] text-[#087A50] hover:text-[#005929] hover:underline max-w-[180px] truncate"
+                                title={`Buka ${doc.storedFilename}`}
+                              >
+                                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                <span className="truncate">{doc.storedFilename}</span>
+                              </a>
+                              <span>({(doc.fileSizeBytes / 1024 / 1024).toFixed(2)} MB)</span>
+                            </div>
                           </div>
                         </div>
                       </td>
 
-                      {/* Unit */}
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span className="font-medium text-gray-800">
+                      {/* Unit & Kategori */}
+                      <td className="px-3 py-3 max-w-[160px]">
+                        <span className="font-medium text-gray-800 block leading-snug">
                           {doc.unit?.name || "-"}
                         </span>
-                        <span className="text-[10px] text-gray-400 block font-mono">
+                        <span className="text-[10px] text-gray-400 block font-mono mb-1">
                           {doc.unit?.code}
                         </span>
-                      </td>
-
-                      {/* Kategori */}
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
+                        <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
                           {doc.category.replace(/_/g, " ")}
                         </span>
                       </td>
 
-                      {/* Stored Filename */}
-                      <td className="px-4 py-3.5 max-w-[200px]">
-                        <code
-                          className="font-mono text-[10px] text-gray-600 truncate block bg-gray-50 p-1 rounded border border-gray-100"
-                          title={doc.storedFilename}
-                        >
-                          {doc.storedFilename}
-                        </code>
-                        <span className="text-[10px] text-gray-400 block mt-0.5">
-                          {(doc.fileSizeBytes / 1024 / 1024).toFixed(2)} MB
-                        </span>
-                      </td>
-
-                      {/* Status Yayasan */}
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        {doc.status === "APPROVED" ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            <CheckCircle className="w-3 h-3 text-emerald-600" />
-                            Disetujui
-                          </span>
-                        ) : doc.status === "REJECTED" ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
-                            Ditolak
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                            <Clock className="w-3 h-3 text-amber-600" />
-                            {doc.status === "IN_REVIEW" ? "Proses Approval" : "Menunggu"}
-                          </span>
-                        )}
-                        {doc.approvalSteps && doc.approvalSteps.length > 0 && (
-                          <div className="text-[10px] text-gray-500 mt-1">
-                            {(() => {
-                              const approvedCount = doc.approvalSteps.filter(
-                                (s) => s.status === "APPROVED"
-                              ).length;
-                              const pendingList = doc.approvalSteps.filter(
-                                (s) => s.status === "PENDING"
-                              );
-                              if (pendingList.length === 0) {
-                                return `Selesai (${approvedCount}/${doc.approvalSteps.length} menyetujui)`;
-                              }
-                              return `${approvedCount}/${doc.approvalSteps.length} Menyetujui • Menunggu ${pendingList
-                                .map((s) => s.stepName)
-                                .join(", ")}`;
-                            })()}
-                          </div>
-                        )}
-                        {doc.approver && (
-                          <span className="text-[10px] text-gray-400 block mt-0.5">
-                            Oleh {doc.approver.name}
-                          </span>
-                        )}
-                        {(doc.approvalNotes || doc.approvalSteps?.some((s) => s.notes || s.actedAt)) && (
-                          <button
-                            type="button"
-                            onClick={() => setCommentDetailDoc(doc)}
-                            className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200 transition-colors"
-                            title="Lihat Komentar & Riwayat Persetujuan"
-                          >
-                            <MessageSquare className="w-3 h-3" />
-                            Komentar Approval
-                          </button>
-                        )}
-                      </td>
-
-                      {/* Status Penerimaan Unit */}
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        {isKepala && isAssignedToMe ? (
-                          isReceivedByMe ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                              <CheckCheck className="w-3.5 h-3.5" />
-                              Telah Diterima
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => handleMarkReceived(doc.id)}
-                              disabled={actionLoadingId === doc.id}
-                              className="px-2.5 py-1 text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-all flex items-center gap-1"
-                            >
-                              <CheckCircle className="w-3 h-3" />
-                              Tandai Telah Diterima
-                            </button>
-                          )
-                        ) : (
-                          <div className="text-[11px] text-gray-500">
-                            {doc.accesses && doc.accesses.length > 0 ? (
-                              <span className="font-medium text-gray-700">
-                                {doc.accesses.filter((a) => a.isReceived).length}/
-                                {doc.accesses.length} Unit Menerima
+                      {/* Status Yayasan & Penerimaan Unit */}
+                      <td className="px-3 py-3 max-w-[200px]">
+                        <div className="space-y-1.5">
+                          <div>
+                            {doc.status === "APPROVED" ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                <CheckCircle className="w-3 h-3 text-emerald-600 shrink-0" />
+                                Disetujui
+                              </span>
+                            ) : doc.status === "REJECTED" ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                                Ditolak
                               </span>
                             ) : (
-                              <span className="text-gray-400 italic">Belum ditugaskan</span>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                                {doc.status === "IN_REVIEW" ? "Proses Approval" : "Menunggu"}
+                              </span>
+                            )}
+                            {doc.approvalSteps && doc.approvalSteps.length > 0 && (
+                              <div className="text-[10px] text-gray-500 mt-0.5 leading-snug">
+                                {(() => {
+                                  const approvedCount = doc.approvalSteps.filter(
+                                    (s) => s.status === "APPROVED"
+                                  ).length;
+                                  const pendingList = doc.approvalSteps.filter(
+                                    (s) => s.status === "PENDING"
+                                  );
+                                  if (pendingList.length === 0) {
+                                    return `Selesai (${approvedCount}/${doc.approvalSteps.length} menyetujui)`;
+                                  }
+                                  return `${approvedCount}/${doc.approvalSteps.length} Menyetujui • Menunggu ${pendingList
+                                    .map((s) => s.stepName)
+                                    .join(", ")}`;
+                                })()}
+                              </div>
+                            )}
+                            {doc.approver && (
+                              <span className="text-[10px] text-gray-400 block">
+                                Oleh {doc.approver.name}
+                              </span>
+                            )}
+                            {(doc.approvalNotes || doc.approvalSteps?.some((s) => s.notes || s.actedAt)) && (
+                              <button
+                                type="button"
+                                onClick={() => setCommentDetailDoc(doc)}
+                                className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200 transition-colors"
+                                title="Lihat Komentar & Riwayat Persetujuan"
+                              >
+                                <MessageSquare className="w-3 h-3" />
+                                Komentar
+                              </button>
                             )}
                           </div>
-                        )}
+
+                          {/* Penerimaan Unit */}
+                          <div>
+                            {isKepala && isAssignedToMe ? (
+                              isReceivedByMe ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                  <CheckCheck className="w-3 h-3" />
+                                  Telah Diterima
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => handleMarkReceived(doc.id)}
+                                  disabled={actionLoadingId === doc.id}
+                                  className="px-2 py-1 text-[10px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-all inline-flex items-center gap-1"
+                                >
+                                  <CheckCircle className="w-3 h-3" />
+                                  Tandai Diterima
+                                </button>
+                              )
+                            ) : (
+                              <div className="text-[10px] text-gray-500">
+                                {doc.accesses && doc.accesses.length > 0 ? (
+                                  <span className="font-medium text-gray-700">
+                                    {doc.accesses.filter((a) => a.isReceived).length}/
+                                    {doc.accesses.length} Unit Menerima
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-400 italic">Belum ditugaskan</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </td>
 
                       {/* Aksi Dokumen */}
-                      <td className="px-4 py-3.5 whitespace-nowrap text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Preview Drive / View */}
-                          <a
-                            href={doc.gdriveWebViewLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 text-gray-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
-                            title="Buka / Preview di Google Drive"
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </a>
-
+                      <td className="px-3 py-3 text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
                           {/* Download */}
                           <a
                             href={doc.gdriveDownloadLink}
