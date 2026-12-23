@@ -60,6 +60,8 @@ model User {
   source             String              @default("LOCAL") // "LOCAL" atau "HRMS"
   syncedAt           DateTime?           @map("synced_at")
   avatarUrl          String?             @map("avatar_url")
+  lastActiveAt       DateTime?           @map("last_active_at")
+  lastActivePath     String?             @map("last_active_path")
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
 

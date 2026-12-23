@@ -22,6 +22,7 @@ import {
 import NotificationDropdown from "./NotificationDropdown";
 import GlobalSearch from "./GlobalSearch";
 import ThemeToggle from "./ThemeToggle";
+import OnlineUsersWidget from "./OnlineUsersWidget";
 import { SessionUser } from "@/types";
 
 interface NavbarProps {
@@ -140,8 +141,9 @@ export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
           <GlobalSearch />
         </div>
 
-        {/* Right: Theme Toggle, Portal Switcher, Quick Action, Notifications, Profile Dropdown */}
+        {/* Right: Online Users, Theme Toggle, Portal Switcher, Quick Action, Notifications, Profile Dropdown */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <OnlineUsersWidget currentUserId={user.id} />
           <ThemeToggle />
 
           {/* Portal Aplikasi THI Dropdown */}
