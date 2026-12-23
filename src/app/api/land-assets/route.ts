@@ -8,12 +8,20 @@ import { SessionUser } from "@/types";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_MANAGE_ROLES = ["SUPERADMIN", "KEPALA_BIDANG"];
+const ALLOWED_LAND_ASSET_ROLES = ["SUPERADMIN", "YAYASAN"];
 
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
+  }
+
+  const user = session.user as SessionUser;
+  if (!ALLOWED_LAND_ASSET_ROLES.includes(user.role)) {
+    return NextResponse.json(
+      { message: "Akses ditolak: Modul Peta Asset Tanah hanya dapat diakses oleh pengguna Yayasan." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -117,9 +125,9 @@ export async function POST(req: Request) {
   }
 
   const user = session.user as SessionUser;
-  if (!ALLOWED_MANAGE_ROLES.includes(user.role)) {
+  if (!ALLOWED_LAND_ASSET_ROLES.includes(user.role)) {
     return NextResponse.json(
-      { message: "Akses ditolak: Hanya Superadmin atau Kepala Bidang yang dapat menambah asset tanah." },
+      { message: "Akses ditolak: Hanya pengguna Yayasan atau Superadmin yang dapat menambah asset tanah." },
       { status: 403 }
     );
   }

@@ -111,7 +111,7 @@ export default function Sidebar({
           name: "Peta Asset Tanah",
           href: "/dashboard/land-assets",
           icon: MapPin,
-          show: !isStaffTu,
+          show: isSuperadmin || isYayasan,
         },
       ],
     },

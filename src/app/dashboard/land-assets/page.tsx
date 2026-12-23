@@ -106,7 +106,8 @@ export default function LandAssetsPage() {
   const [fBhumiUrl, setFBhumiUrl] = useState("");
   const [fNotes, setFNotes] = useState("");
 
-  const canManage = user?.role === "SUPERADMIN" || user?.role === "KEPALA_BIDANG";
+  const canAccess = user?.role === "SUPERADMIN" || user?.role === "YAYASAN";
+  const canManage = canAccess;
   const isSuperadmin = user?.role === "SUPERADMIN";
 
   const fetchAssets = useCallback(async () => {
@@ -133,8 +134,22 @@ export default function LandAssetsPage() {
   }, [search, locationFilter, ownershipFilter, progressFilter, priorityFilter]);
 
   useEffect(() => {
-    fetchAssets();
-  }, [fetchAssets]);
+    if (canAccess) {
+      fetchAssets();
+    }
+  }, [canAccess, fetchAssets]);
+
+  if (user && !canAccess) {
+    return (
+      <div className="p-8 bg-rose-50 border border-rose-200 rounded-3xl text-center space-y-2">
+        <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
+        <h2 className="text-base font-bold text-rose-900">Akses Ditolak</h2>
+        <p className="text-xs text-rose-700">
+          Modul Peta Asset Tanah hanya dapat diakses oleh pengguna Yayasan dan Superadmin.
+        </p>
+      </div>
+    );
+  }
 
   const openAddModal = () => {
     setEditingAsset(null);

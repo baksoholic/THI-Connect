@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeBhumiUrl } from "@/lib/landAssetMap";
 import { SessionUser } from "@/types";
 
-const ALLOWED_MANAGE_ROLES = ["SUPERADMIN", "KEPALA_BIDANG"];
+const ALLOWED_LAND_ASSET_ROLES = ["SUPERADMIN", "YAYASAN"];
 
 export async function PATCH(
   req: Request,
@@ -17,9 +17,9 @@ export async function PATCH(
   }
 
   const user = session.user as SessionUser;
-  if (!ALLOWED_MANAGE_ROLES.includes(user.role)) {
+  if (!ALLOWED_LAND_ASSET_ROLES.includes(user.role)) {
     return NextResponse.json(
-      { message: "Akses ditolak: Hanya Superadmin atau Kepala Bidang yang dapat mengubah data asset tanah." },
+      { message: "Akses ditolak: Hanya pengguna Yayasan atau Superadmin yang dapat mengubah data asset tanah." },
       { status: 403 }
     );
   }
