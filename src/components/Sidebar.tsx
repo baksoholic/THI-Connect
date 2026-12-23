@@ -313,18 +313,22 @@ export default function Sidebar({
         <div
           className={`flex items-center ${
             collapsed && !isMobile ? "justify-center px-2" : "justify-between px-3"
-          } py-2 border-b border-[#E5E7EB]`}
+          } py-2.5 border-b border-border`}
         >
           <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#005929] to-[#087A50] flex items-center justify-center text-white font-extrabold text-sm shadow-sm border border-[#D6AD50]/50 shrink-0">
-              THI
+            <div className="w-9 h-9 rounded-xl bg-white/90 dark:bg-white/95 flex items-center justify-center p-1 shadow-[0_4px_14px_rgba(0,89,41,0.16)] border border-gold/40 shrink-0">
+              <img
+                src="/logo-thi.png"
+                alt="Logo YPI THI"
+                className="w-full h-full object-contain"
+              />
             </div>
             {(!collapsed || isMobile) && (
               <div className="min-w-0">
-                <p className="text-sm font-extrabold text-[#005929] tracking-tight truncate">
+                <p className="text-sm font-extrabold text-brand tracking-tight truncate">
                   THI Connect
                 </p>
-                <p className="text-[10px] font-medium text-[#6B7280] truncate">
+                <p className="text-[10px] font-medium text-muted-foreground truncate">
                   YPI Tunas Harapan Ilahi
                 </p>
               </div>
@@ -335,7 +339,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F5F7F6]"
+              className="p-1.5 rounded-xl text-muted-foreground hover:bg-brand-soft/60"
               aria-label="Tutup menu"
             >
               <X className="w-4 h-4" />
@@ -344,7 +348,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="hidden md:flex p-1.5 rounded-lg text-[#6B7280] hover:text-[#005929] hover:bg-[#E8F4ED] transition-colors"
+              className="hidden md:flex p-1.5 rounded-xl text-muted-foreground hover:text-brand hover:bg-brand-soft transition-colors"
               title={collapsed ? "Perluas Sidebar" : "Ciutkan Sidebar"}
             >
               {collapsed ? (
@@ -369,7 +373,7 @@ export default function Sidebar({
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
-                    className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold text-[#6B7280] uppercase tracking-wider hover:text-[#005929] transition-colors"
+                    className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.16em] hover:text-brand transition-colors"
                   >
                     <span>{group.label}</span>
                     {isOpen ? (
@@ -396,16 +400,16 @@ export default function Sidebar({
                             title={collapsed && !isMobile ? item.name : item.href}
                             className={`flex items-center ${
                               collapsed && !isMobile ? "justify-center px-2" : "justify-between px-3"
-                            } py-2 rounded-xl text-xs font-medium text-[#1F2937] hover:text-[#005929] hover:bg-[#E8F4ED]/70 transition-all`}
+                            } py-2 rounded-xl text-xs font-medium text-foreground hover:text-brand hover:bg-brand-soft/60 transition-all`}
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
-                              <Icon className="w-4 h-4 shrink-0 text-[#087A50]" />
+                              <Icon className="w-4 h-4 shrink-0 text-brand" />
                               {(!collapsed || isMobile) && (
                                 <span className="truncate">{item.name}</span>
                               )}
                             </span>
                             {(!collapsed || isMobile) && (
-                              <ExternalLink className="w-3 h-3 shrink-0 text-[#6B7280]" />
+                              <ExternalLink className="w-3 h-3 shrink-0 text-muted-foreground" />
                             )}
                           </a>
                         );
@@ -420,13 +424,13 @@ export default function Sidebar({
                             collapsed && !isMobile ? "justify-center px-2" : "gap-2.5 px-3"
                           } py-2 rounded-xl text-xs font-medium transition-all ${
                             active
-                              ? "bg-[#005929] text-white font-semibold shadow-sm"
-                              : "text-[#1F2937] hover:text-[#005929] hover:bg-[#E8F4ED]/70"
+                              ? "bg-gradient-to-r from-[#005929] to-[#107c41] dark:from-emerald-400 dark:to-emerald-300 text-white dark:!text-emerald-950 font-bold shadow-[0_6px_18px_rgba(0,89,41,0.22)]"
+                              : "text-foreground hover:text-brand hover:bg-brand-soft/60"
                           }`}
                         >
                           <Icon
                             className={`w-4 h-4 shrink-0 ${
-                              active ? "text-[#D6AD50]" : "text-[#6B7280]"
+                              active ? "text-[#fbbf24] dark:!text-emerald-950" : "text-muted-foreground"
                             }`}
                           />
                           {(!collapsed || isMobile) && (
@@ -445,9 +449,9 @@ export default function Sidebar({
 
       {/* Institutional Footer */}
       {(!collapsed || isMobile) && (
-        <div className="mx-3 mt-6 p-3 rounded-xl bg-[#E8F4ED]/70 border border-[#005929]/15">
-          <p className="text-[11px] font-bold text-[#005929]">YPI THI</p>
-          <p className="text-[10px] text-[#6B7280] mt-0.5 leading-relaxed italic">
+        <div className="mx-3 mt-6 p-3 rounded-xl glass">
+          <p className="overline-label">YPI THI</p>
+          <p className="text-[10px] text-muted-foreground mt-1 leading-relaxed italic">
             &ldquo;Berakar Iman, Bertumbuh Ilmu, Berdampak Mulia.&rdquo;
           </p>
         </div>
@@ -459,21 +463,21 @@ export default function Sidebar({
     <>
       {/* Desktop Collapsible Sidebar */}
       <aside
-        className={`hidden md:flex flex-col bg-white border-r border-[#E5E7EB] py-3 transition-all duration-200 shrink-0 ${
-          collapsed ? "w-[72px]" : "w-64"
+        className={`hidden md:flex flex-col bg-sidebar backdrop-blur-2xl border-r border-border py-3 transition-all duration-200 shrink-0 sticky top-0 h-screen overflow-y-auto ${
+          collapsed ? "w-[74px]" : "w-68"
         }`}
       >
         {renderSidebarContent(false)}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (Sheet) */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/45 backdrop-blur-sm"
             onClick={onCloseMobile}
           />
-          <aside className="relative w-72 max-w-[85vw] bg-white h-full py-3 shadow-2xl overflow-y-auto z-10">
+          <aside className="relative w-72 max-w-[85vw] glass-strong h-full py-3 shadow-2xl overflow-y-auto z-10 border-r border-border">
             {renderSidebarContent(true)}
           </aside>
         </div>

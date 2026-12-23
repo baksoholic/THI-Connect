@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
 import GlobalSearch from "./GlobalSearch";
+import ThemeToggle from "./ThemeToggle";
 import { SessionUser } from "@/types";
 
 interface NavbarProps {
@@ -99,14 +100,14 @@ export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
   const isStaffTu = user.role === "STAFF_TU";
 
   return (
-    <header className="bg-white border-b border-[#E5E7EB] sticky top-0 z-30">
+    <header className="glass-strong border-b border-border sticky top-0 z-30 backdrop-blur-xl">
       <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Left: Mobile Menu + Breadcrumbs */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="md:hidden p-2 rounded-xl text-[#1F2937] hover:bg-[#F5F7F6] border border-[#E5E7EB]"
+            className="md:hidden p-2 rounded-xl text-foreground hover:bg-brand-soft border border-border"
             aria-label="Buka menu navigasi"
           >
             <Menu className="w-4 h-4" />
@@ -115,17 +116,17 @@ export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
           <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs">
             <Link
               href="/dashboard"
-              className="font-semibold text-[#005929] hover:underline"
+              className="font-semibold text-brand hover:underline"
             >
               THI Connect
             </Link>
             {breadcrumbs.map((bc) => (
               <React.Fragment key={bc.href}>
-                <ChevronRight className="w-3.5 h-3.5 text-[#6B7280]" />
+                <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
                 {bc.isLast ? (
-                  <span className="font-semibold text-[#1F2937]">{bc.label}</span>
+                  <span className="font-semibold text-foreground">{bc.label}</span>
                 ) : (
-                  <Link href={bc.href} className="text-[#6B7280] hover:text-[#005929]">
+                  <Link href={bc.href} className="text-muted-foreground hover:text-brand">
                     {bc.label}
                   </Link>
                 )}
@@ -139,23 +140,25 @@ export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
           <GlobalSearch />
         </div>
 
-        {/* Right: Portal Switcher, Quick Action, Notifications, Profile Dropdown */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Right: Theme Toggle, Portal Switcher, Quick Action, Notifications, Profile Dropdown */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <ThemeToggle />
+
           {/* Portal Aplikasi THI Dropdown */}
           <div ref={portalRef} className="relative">
             <button
               type="button"
               onClick={() => setPortalOpen((v) => !v)}
-              className="px-2.5 py-1.5 bg-[#F5F7F6] hover:bg-[#E8F4ED] text-[#1F2937] hover:text-[#005929] border border-[#E5E7EB] text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5"
+              className="px-2.5 py-1.5 btn-ghost-glass"
               title="Portal Aplikasi YPI THI"
             >
-              <LayoutGrid className="w-3.5 h-3.5 text-[#005929]" />
+              <LayoutGrid className="w-3.5 h-3.5 text-brand" />
               <span className="hidden lg:inline">Portal THI</span>
             </button>
 
             {portalOpen && (
-              <div className="absolute right-0 mt-2 w-72 bg-white border border-[#E5E7EB] rounded-2xl shadow-xl py-2 z-50">
-                <p className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+              <div className="absolute right-0 mt-2 w-72 glass-strong rounded-2xl shadow-xl py-2 z-50">
+                <p className="px-3.5 py-1 overline-label">
                   Ekosistem Aplikasi YPI THI
                 </p>
                 {[
@@ -204,14 +207,14 @@ export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
             <button
               type="button"
               onClick={() => setQuickOpen((v) => !v)}
-              className="px-3 py-1.5 bg-[#005929] hover:bg-[#087A50] text-white text-xs font-semibold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
+              className="btn-primary-glass !px-3 !py-1.5"
             >
-              <Plus className="w-3.5 h-3.5 text-[#D6AD50]" />
+              <Plus className="w-3.5 h-3.5 text-[#fbbf24] dark:text-emerald-950" />
               <span className="hidden lg:inline">Aksi Cepat</span>
             </button>
 
             {quickOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-white border border-[#E5E7EB] rounded-2xl shadow-xl py-1.5 z-50">
+              <div className="absolute right-0 mt-2 w-56 glass-strong rounded-2xl shadow-xl py-1.5 z-50">
                 {!isYayasan && (
                   <Link
                     href="/dashboard/documents"
@@ -263,24 +266,24 @@ export default function Navbar({ user, onOpenMobileMenu }: NavbarProps) {
             <button
               type="button"
               onClick={() => setAccountOpen((v) => !v)}
-              className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl border border-[#E5E7EB] hover:bg-[#F5F7F6] transition-colors"
+              className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl border border-border bg-white/50 hover:bg-white/80 dark:bg-white/5 dark:hover:bg-white/10 transition-colors"
             >
-              <div className="w-7 h-7 rounded-lg bg-[#E8F4ED] text-[#005929] font-bold text-xs flex items-center justify-center">
+              <div className="w-7 h-7 rounded-lg bg-brand-soft text-brand font-bold text-xs flex items-center justify-center">
                 {user.name?.charAt(0)?.toUpperCase() || "U"}
               </div>
               <div className="hidden md:block text-left">
-                <p className="text-xs font-semibold text-[#1F2937] leading-none max-w-[130px] truncate">
+                <p className="text-xs font-semibold text-foreground leading-none max-w-[130px] truncate">
                   {user.name}
                 </p>
-                <p className="text-[10px] text-[#6B7280] mt-0.5 leading-none">
+                <p className="text-[10px] text-muted-foreground mt-0.5 leading-none">
                   {getRoleLabel(user.role)}
                 </p>
               </div>
-              <ChevronDown className="w-3.5 h-3.5 text-[#6B7280]" />
+              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
             </button>
 
             {accountOpen && (
-              <div className="absolute right-0 mt-2 w-60 bg-white border border-[#E5E7EB] rounded-2xl shadow-xl py-2 z-50">
+              <div className="absolute right-0 mt-2 w-60 glass-strong rounded-2xl shadow-xl py-2 z-50">
                 <div className="px-4 py-2 border-b border-[#E5E7EB]">
                   <p className="text-xs font-bold text-[#1F2937] truncate">{user.name}</p>
                   <p className="text-[11px] text-[#6B7280] truncate">{user.email}</p>

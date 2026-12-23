@@ -13,11 +13,11 @@ interface DashboardMetricCardProps {
 }
 
 const ACCENT_MAP = {
-  green: { bg: "bg-[#E8F4ED]", text: "text-[#005929]", stroke: "#005929" },
-  emerald: { bg: "bg-emerald-50", text: "text-[#087A50]", stroke: "#087A50" },
-  gold: { bg: "bg-amber-50", text: "text-[#D6AD50]", stroke: "#D6AD50" },
-  blue: { bg: "bg-blue-50", text: "text-[#3B82F6]", stroke: "#3B82F6" },
-  amber: { bg: "bg-amber-50", text: "text-[#F59E0B]", stroke: "#F59E0B" },
+  green: { bg: "bg-brand-soft", text: "text-brand", stroke: "#005929" },
+  emerald: { bg: "bg-emerald-500/15", text: "text-emerald-700 dark:text-emerald-300", stroke: "#10b981" },
+  gold: { bg: "bg-gold-soft", text: "text-gold", stroke: "#d97706" },
+  blue: { bg: "bg-sky-500/15", text: "text-sky-700 dark:text-sky-300", stroke: "#0ea5e9" },
+  amber: { bg: "bg-amber-500/15", text: "text-amber-700 dark:text-amber-300", stroke: "#f59e0b" },
 };
 
 export default function DashboardMetricCard({
@@ -47,13 +47,13 @@ export default function DashboardMetricCard({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-3">
+    <div className="glass glass-hover rounded-2xl p-5 flex flex-col justify-between gap-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7280]">
+          <p className="overline-label">
             {title}
           </p>
-          <p className="text-2xl font-extrabold text-[#1F2937] mt-1 tabular-nums tracking-tight">
+          <p className="text-2xl font-extrabold text-foreground mt-1 tabular-nums tracking-tight">
             {value}
           </p>
         </div>
@@ -64,9 +64,9 @@ export default function DashboardMetricCard({
         </div>
       </div>
 
-      <div className="flex items-end justify-between gap-2 pt-1 border-t border-[#E5E7EB]/60">
+      <div className="flex items-end justify-between gap-2 pt-2 border-t border-border">
         <div className="min-w-0">
-          <p className="text-[11px] text-[#6B7280] truncate">{subtitle}</p>
+          <p className="text-[11px] text-muted-foreground truncate">{subtitle}</p>
           {typeof trendPct === "number" && (
             <div className="flex items-center gap-1 mt-1">
               {trendPct > 0 ? (
