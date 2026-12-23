@@ -59,6 +59,7 @@ const DIREKTORAT_SUBCATEGORIES = [
   "Bidang Keuangan",
   "Bidang SDM & Kerumahtanggaan",
   "Bidang Bisnis",
+  "Bidang Sarana dan Prasarana Pendidikan",
 ];
 
 function getUserCategoryInfo(u: UserRecord): {

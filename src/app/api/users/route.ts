@@ -10,6 +10,7 @@ const DIREKTORAT_CODE_MAP: Record<string, string> = {
   "Bidang Keuangan": "BID_KEUANGAN",
   "Bidang SDM & Kerumahtanggaan": "BID_SDM_KERUMAHTANGGAAN",
   "Bidang Bisnis": "BID_BISNIS",
+  "Bidang Sarana dan Prasarana Pendidikan": "BID_SARPRAS",
 };
 
 async function resolveCategoryAssignment(params: {
