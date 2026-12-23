@@ -32,6 +32,7 @@ import {
   CheckCircle2,
   Images,
   ScrollText,
+  MapPin,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
@@ -105,6 +106,12 @@ export default function Sidebar({
           href: "/dashboard/calendar",
           icon: CalendarDays,
           show: true,
+        },
+        {
+          name: "Peta Asset Tanah",
+          href: "/dashboard/land-assets",
+          icon: MapPin,
+          show: !isStaffTu,
         },
       ],
     },

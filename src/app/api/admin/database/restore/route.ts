@@ -49,6 +49,7 @@ export async function POST(req: Request) {
         // 1. Hapus seluruh data dalam urutan terbalik dependensi FK
         await tx.workProgramKpi.deleteMany();
         await tx.workProgram.deleteMany();
+        await tx.landAsset.deleteMany();
         await tx.kpiEvaluation.deleteMany();
         await tx.kpiRealizationHistory.deleteMany();
         await tx.kpiRealization.deleteMany();
@@ -158,6 +159,9 @@ export async function POST(req: Request) {
         }
         if (arr("employeeMoods").length) {
           await tx.employeeMood.createMany({ data: arr("employeeMoods") });
+        }
+        if (arr("landAssets").length) {
+          await tx.landAsset.createMany({ data: arr("landAssets") });
         }
 
         const restoredAdmin = await tx.user.findUnique({ where: { id: user.id } });

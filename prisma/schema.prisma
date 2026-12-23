@@ -485,3 +485,33 @@ model EmployeeMood {
   @@index([moodDate])
   @@map("employee_moods")
 }
+
+// ========================================================
+// PETA ASSET TANAH MILIK YAYASAN
+// ========================================================
+
+model LandAsset {
+  id               String   @id @default(uuid())
+  assetNumber      Int?     @map("asset_number")
+  name             String
+  assetType        String   @default("Tanah") @map("asset_type")
+  location         String?
+  areaSqm          Float?   @map("area_sqm")
+  valuation        Float?
+  ownershipStatus  String?  @map("ownership_status")
+  ownershipNumber  String?  @map("ownership_number")
+  scanDocumentName String?  @map("scan_document_name")
+  scanDocumentUrl  String?  @map("scan_document_url")
+  action           String?
+  priority         String?
+  progressStatus   String   @default("Belum Dimulai") @map("progress_status")
+  targetCompletion String?  @map("target_completion")
+  gmapsInput       String?  @map("gmaps_input")
+  bhumiUrl         String?  @map("bhumi_url")
+  notes            String?
+  createdById      String?  @map("created_by_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("land_assets")
+}
