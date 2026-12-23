@@ -5,6 +5,76 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { SessionUser } from "@/types";
 
+const DIREKTORAT_CODE_MAP: Record<string, string> = {
+  "Bidang Pendidikan": "BID_PENDIDIKAN",
+  "Bidang Keuangan": "BID_KEUANGAN",
+  "Bidang SDM & Kerumahtanggaan": "BID_SDM_KERUMAHTANGGAAN",
+  "Bidang Bisnis": "BID_BISNIS",
+};
+
+async function resolveCategoryAssignment(params: {
+  userCategory?: string;
+  subCategory?: string;
+  unitId?: string | null;
+  subRole?: string | null;
+}) {
+  const { userCategory, subCategory, unitId, subRole } = params;
+
+  if (userCategory === "YAYASAN") {
+    const yayasanUnit = await prisma.unit.findFirst({
+      where: { OR: [{ category: "YAYASAN" }, { code: "YAYASAN" }] },
+    });
+    return {
+      resolvedUnitId: yayasanUnit?.id || null,
+      resolvedSubRole: subCategory || subRole || null,
+    };
+  }
+
+  if (userCategory === "DIREKTORAT") {
+    if (!subCategory) {
+      return { resolvedUnitId: unitId || null, resolvedSubRole: null };
+    }
+    const mappedCode =
+      DIREKTORAT_CODE_MAP[subCategory] ||
+      `BID_${subCategory.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
+
+    let bidangUnit = await prisma.unit.findFirst({
+      where: { OR: [{ code: mappedCode }, { name: subCategory }] },
+    });
+
+    if (!bidangUnit) {
+      const yayasanUnit = await prisma.unit.findFirst({
+        where: { OR: [{ category: "YAYASAN" }, { code: "YAYASAN" }] },
+      });
+      bidangUnit = await prisma.unit.create({
+        data: {
+          code: mappedCode,
+          name: subCategory,
+          category: "BIDANG",
+          parentId: yayasanUnit?.id || null,
+        },
+      });
+    }
+
+    return {
+      resolvedUnitId: bidangUnit.id,
+      resolvedSubRole: null,
+    };
+  }
+
+  if (userCategory === "UNIT") {
+    return {
+      resolvedUnitId: subCategory || unitId || null,
+      resolvedSubRole: null,
+    };
+  }
+
+  return {
+    resolvedUnitId: unitId !== undefined ? unitId || null : undefined,
+    resolvedSubRole: subRole !== undefined ? subRole || null : undefined,
+  };
+}
+
 export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
@@ -38,7 +108,7 @@ export async function GET() {
         syncedAt: true,
         createdAt: true,
         role: { select: { id: true, name: true, description: true } },
-        unit: { select: { id: true, code: true, name: true } },
+        unit: { select: { id: true, code: true, name: true, category: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -70,7 +140,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { name, email, password, roleId, unitId } = await req.json();
+    const { name, email, password, roleId, unitId, subRole, userCategory, subCategory } = await req.json();
 
     if (!name || !email || !password || !roleId) {
       return NextResponse.json(
@@ -88,6 +158,13 @@ export async function POST(req: Request) {
       );
     }
 
+    const { resolvedUnitId, resolvedSubRole } = await resolveCategoryAssignment({
+      userCategory,
+      subCategory,
+      unitId,
+      subRole,
+    });
+
     const passwordHash = await bcrypt.hash(password, 10);
     const newUser = await prisma.user.create({
       data: {
@@ -95,7 +172,8 @@ export async function POST(req: Request) {
         email: cleanEmail,
         passwordHash,
         roleId,
-        unitId: unitId || null,
+        unitId: resolvedUnitId ?? null,
+        subRole: resolvedSubRole ?? null,
         isEmailVerified: true, // Ditambahkan langsung oleh Superadmin = otomatis aktif
       },
       include: { role: true, unit: true },
@@ -168,7 +246,19 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const { id, name, email, roleId, unitId, subRole, isActive, isEmailVerified, password } = await req.json();
+    const {
+      id,
+      name,
+      email,
+      roleId,
+      unitId,
+      subRole,
+      userCategory,
+      subCategory,
+      isActive,
+      isEmailVerified,
+      password,
+    } = await req.json();
     if (!id) {
       return NextResponse.json({ message: "ID pengguna wajib diisi." }, { status: 400 });
     }
@@ -192,8 +282,14 @@ export async function PATCH(req: Request) {
       updateData.roleId = roleId;
       updateData.roleLocked = true; // Kunci role agar sinkronisasi HRMS berikutnya tidak menimpa
     }
-    if (unitId !== undefined) updateData.unitId = unitId || null;
-    if (subRole !== undefined) updateData.subRole = subRole || null;
+    const { resolvedUnitId, resolvedSubRole } = await resolveCategoryAssignment({
+      userCategory,
+      subCategory,
+      unitId,
+      subRole,
+    });
+    if (resolvedUnitId !== undefined) updateData.unitId = resolvedUnitId;
+    if (resolvedSubRole !== undefined) updateData.subRole = resolvedSubRole;
     if (typeof isActive === "boolean") updateData.isActive = isActive;
     if (typeof isEmailVerified === "boolean") updateData.isEmailVerified = isEmailVerified;
     if (typeof password === "string" && password.trim().length >= 6) {

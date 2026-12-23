@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import HrmsIntegrationSection from "@/components/HrmsIntegrationSection";
 import ApprovalFlowSettingsSection from "@/components/ApprovalFlowSettingsSection";
+import DatabaseBackupSection from "@/components/DatabaseBackupSection";
 import { SessionUser } from "@/types";
 
 export default function SettingsPage() {
@@ -747,6 +748,9 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+
+      {/* SECTION 7: BACKUP & RESTORE DATABASE */}
+      <DatabaseBackupSection />
 
       {/* Bottom Save Bar */}
       <div className="flex justify-end pt-2">

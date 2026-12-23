@@ -22,11 +22,12 @@ interface UserRecord {
   position?: string | null;
   name: string;
   email: string;
+  subRole?: string | null;
   isEmailVerified: boolean;
   isActive: boolean;
   source: string;
   role: { id: string; name: string };
-  unit?: { id: string; code: string; name: string } | null;
+  unit?: { id: string; code: string; name: string; category?: string } | null;
   createdAt: string;
 }
 
@@ -40,6 +41,61 @@ interface UnitOption {
   id: string;
   code: string;
   name: string;
+  category?: string;
+}
+
+type UserCategory = "YAYASAN" | "DIREKTORAT" | "UNIT";
+
+const YAYASAN_SUBCATEGORIES = [
+  { value: "PEMBINA", label: "Pembina" },
+  { value: "PENGAWAS", label: "Pengawas" },
+  { value: "KETUA", label: "Ketua" },
+  { value: "SEKRETARIS", label: "Sekretaris" },
+  { value: "BENDAHARA", label: "Bendahara" },
+];
+
+const DIREKTORAT_SUBCATEGORIES = [
+  "Bidang Pendidikan",
+  "Bidang Keuangan",
+  "Bidang SDM & Kerumahtanggaan",
+  "Bidang Bisnis",
+];
+
+function getUserCategoryInfo(u: UserRecord): {
+  category: UserCategory | "";
+  categoryLabel: string;
+  subLabel: string;
+} {
+  if (
+    u.unit?.category === "YAYASAN" ||
+    (!u.unit && (u.subRole || u.role.name === "YAYASAN"))
+  ) {
+    const matchedSub = YAYASAN_SUBCATEGORIES.find((s) => s.value === u.subRole);
+    return {
+      category: "YAYASAN",
+      categoryLabel: "Yayasan",
+      subLabel: matchedSub?.label || u.subRole || u.unit?.name || "Pengurus Yayasan",
+    };
+  }
+  if (u.unit?.category === "BIDANG") {
+    return {
+      category: "DIREKTORAT",
+      categoryLabel: "Direktorat",
+      subLabel: u.unit.name,
+    };
+  }
+  if (u.unit) {
+    return {
+      category: "UNIT",
+      categoryLabel: "Unit",
+      subLabel: u.unit.name,
+    };
+  }
+  return {
+    category: "",
+    categoryLabel: "Umum",
+    subLabel: "Pusat Yayasan",
+  };
 }
 
 export default function UserManagementPage() {
@@ -57,13 +113,15 @@ export default function UserManagementPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [roleId, setRoleId] = useState("");
-  const [unitId, setUnitId] = useState("");
+  const [userCategory, setUserCategory] = useState<UserCategory | "">("UNIT");
+  const [subCategory, setSubCategory] = useState("");
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState("");
 
   // Search & Filter states
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<UserCategory | "">("");
   const [sourceFilter, setSourceFilter] = useState("");
 
   // Edit User Modal states
@@ -71,7 +129,8 @@ export default function UserManagementPage() {
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editRoleId, setEditRoleId] = useState("");
-  const [editUnitId, setEditUnitId] = useState("");
+  const [editUserCategory, setEditUserCategory] = useState<UserCategory | "">("");
+  const [editSubCategory, setEditSubCategory] = useState("");
   const [editIsActive, setEditIsActive] = useState(true);
   const [editPassword, setEditPassword] = useState("");
   const [editLoading, setEditLoading] = useState(false);
@@ -128,7 +187,8 @@ export default function UserManagementPage() {
           email,
           password,
           roleId,
-          unitId: unitId || null,
+          userCategory: userCategory || undefined,
+          subCategory: subCategory || undefined,
         }),
       });
 
@@ -138,6 +198,7 @@ export default function UserManagementPage() {
       setName("");
       setEmail("");
       setPassword("");
+      setSubCategory("");
       setShowAddForm(false);
       fetchUsers();
     } catch (err: any) {
@@ -152,7 +213,17 @@ export default function UserManagementPage() {
     setEditName(u.name);
     setEditEmail(u.email);
     setEditRoleId(u.role.id);
-    setEditUnitId(u.unit?.id || "");
+    const info = getUserCategoryInfo(u);
+    setEditUserCategory(info.category);
+    if (info.category === "YAYASAN") {
+      setEditSubCategory(u.subRole || "");
+    } else if (info.category === "DIREKTORAT") {
+      setEditSubCategory(u.unit?.name || "");
+    } else if (info.category === "UNIT") {
+      setEditSubCategory(u.unit?.id || "");
+    } else {
+      setEditSubCategory("");
+    }
     setEditIsActive(u.isActive !== false);
     setEditPassword("");
   };
@@ -170,7 +241,8 @@ export default function UserManagementPage() {
           name: editName,
           email: editEmail,
           roleId: editRoleId,
-          unitId: editUnitId || null,
+          userCategory: editUserCategory || undefined,
+          subCategory: editSubCategory || undefined,
           isActive: editIsActive,
           ...(editPassword.trim().length >= 6 ? { password: editPassword.trim() } : {}),
         }),
@@ -188,6 +260,10 @@ export default function UserManagementPage() {
     }
   };
 
+  const unitCategoryOptions = units.filter(
+    (u) => u.category === "UNIT" || (u.category !== "YAYASAN" && u.category !== "BIDANG")
+  );
+
   const filteredUsers = users.filter((u) => {
     const q = search.toLowerCase().trim();
     const matchSearch =
@@ -196,8 +272,9 @@ export default function UserManagementPage() {
       u.email.toLowerCase().includes(q) ||
       (u.nip || "").toLowerCase().includes(q);
     const matchRole = !roleFilter || u.role.name === roleFilter;
+    const matchCategory = !categoryFilter || getUserCategoryInfo(u).category === categoryFilter;
     const matchSource = !sourceFilter || u.source === sourceFilter;
-    return matchSearch && matchRole && matchSource;
+    return matchSearch && matchRole && matchCategory && matchSource;
   });
 
   const handleDeleteUser = async (userId: string, userName: string) => {
@@ -298,7 +375,7 @@ export default function UserManagementPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Tingkatan Peran (Role)
@@ -318,19 +395,54 @@ export default function UserManagementPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Unit Sekolah / Divisi Yayasan
+                  Kategori
                 </label>
                 <select
-                  value={unitId}
-                  onChange={(e) => setUnitId(e.target.value)}
+                  value={userCategory}
+                  onChange={(e) => {
+                    setUserCategory(e.target.value as UserCategory | "");
+                    setSubCategory("");
+                  }}
                   className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
                 >
-                  <option value="">-- Tanpa Unit / Yayasan Pusat --</option>
-                  {units.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      [{u.code}] {u.name}
-                    </option>
-                  ))}
+                  <option value="">-- Pilih Kategori --</option>
+                  <option value="YAYASAN">Yayasan</option>
+                  <option value="DIREKTORAT">Direktorat</option>
+                  <option value="UNIT">Unit</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Sub Kategori
+                </label>
+                <select
+                  value={subCategory}
+                  onChange={(e) => setSubCategory(e.target.value)}
+                  disabled={!userCategory}
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500 outline-none bg-white disabled:bg-gray-50 disabled:text-gray-400"
+                >
+                  <option value="">
+                    {userCategory ? "-- Pilih Sub Kategori --" : "-- Pilih Kategori Dulu --"}
+                  </option>
+                  {userCategory === "YAYASAN" &&
+                    YAYASAN_SUBCATEGORIES.map((sub) => (
+                      <option key={sub.value} value={sub.value}>
+                        {sub.label}
+                      </option>
+                    ))}
+                  {userCategory === "DIREKTORAT" &&
+                    DIREKTORAT_SUBCATEGORIES.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  {userCategory === "UNIT" &&
+                    unitCategoryOptions.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        [{u.code}] {u.name}
+                      </option>
+                    ))}
                 </select>
               </div>
             </div>
@@ -381,6 +493,16 @@ export default function UserManagementPage() {
             ))}
           </select>
           <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as UserCategory | "")}
+            className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none"
+          >
+            <option value="">Semua Kategori</option>
+            <option value="YAYASAN">Yayasan</option>
+            <option value="DIREKTORAT">Direktorat</option>
+            <option value="UNIT">Unit</option>
+          </select>
+          <select
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
             className="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none"
@@ -403,7 +525,7 @@ export default function UserManagementPage() {
               <tr>
                 <th className="px-3 py-3">Nama &amp; Email</th>
                 <th className="px-3 py-3">Peran</th>
-                <th className="px-3 py-3">Unit / Bidang</th>
+                <th className="px-3 py-3">Kategori &amp; Sub Kategori</th>
                 <th className="px-3 py-3">Status</th>
                 <th className="px-3 py-3 text-right">Aksi</th>
               </tr>
@@ -451,17 +573,35 @@ export default function UserManagementPage() {
                       </span>
                     </td>
 
-                    <td className="px-3 py-3 max-w-[180px]">
-                      {u.unit ? (
-                        <div>
-                          <span className="font-medium text-gray-800 block leading-snug">{u.unit.name}</span>
-                          <span className="text-[10px] text-gray-400 font-mono">
-                            {u.unit.code}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-gray-400 italic">Pusat Yayasan</span>
-                      )}
+                    <td className="px-3 py-3 max-w-[200px]">
+                      {(() => {
+                        const catInfo = getUserCategoryInfo(u);
+                        const badgeColor =
+                          catInfo.category === "YAYASAN"
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : catInfo.category === "DIREKTORAT"
+                            ? "bg-sky-50 text-sky-800 border-sky-200"
+                            : catInfo.category === "UNIT"
+                            ? "bg-teal-50 text-teal-800 border-teal-200"
+                            : "bg-gray-50 text-gray-600 border-gray-200";
+                        return (
+                          <div className="space-y-0.5">
+                            <span
+                              className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeColor}`}
+                            >
+                              {catInfo.categoryLabel}
+                            </span>
+                            <span className="font-medium text-gray-800 block leading-snug">
+                              {catInfo.subLabel}
+                            </span>
+                            {u.unit?.code && (
+                              <span className="text-[10px] text-gray-400 font-mono block">
+                                {u.unit.code}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="px-3 py-3">
@@ -572,20 +712,62 @@ export default function UserManagementPage() {
                 </span>
               </div>
 
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">Unit / Bidang</label>
-                <select
-                  value={editUnitId}
-                  onChange={(e) => setEditUnitId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
-                >
-                  <option value="">-- Tanpa Unit / Yayasan Pusat --</option>
-                  {units.map((un) => (
-                    <option key={un.id} value={un.id}>
-                      [{un.code}] {un.name}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">Kategori</label>
+                  <select
+                    value={editUserCategory}
+                    onChange={(e) => {
+                      setEditUserCategory(e.target.value as UserCategory | "");
+                      setEditSubCategory("");
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929]"
+                  >
+                    <option value="">-- Pilih Kategori --</option>
+                    <option value="YAYASAN">Yayasan</option>
+                    <option value="DIREKTORAT">Direktorat</option>
+                    <option value="UNIT">Unit</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">Sub Kategori</label>
+                  <select
+                    value={editSubCategory}
+                    onChange={(e) => setEditSubCategory(e.target.value)}
+                    disabled={!editUserCategory}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white outline-none focus:ring-2 focus:ring-[#005929] disabled:bg-gray-50 disabled:text-gray-400"
+                  >
+                    <option value="">
+                      {editUserCategory ? "-- Pilih Sub Kategori --" : "-- Pilih Kategori Dulu --"}
                     </option>
-                  ))}
-                </select>
+                    {editUserCategory === "YAYASAN" &&
+                      YAYASAN_SUBCATEGORIES.map((sub) => (
+                        <option key={sub.value} value={sub.value}>
+                          {sub.label}
+                        </option>
+                      ))}
+                    {editUserCategory === "DIREKTORAT" && (
+                      <>
+                        {DIREKTORAT_SUBCATEGORIES.map((sub) => (
+                          <option key={sub} value={sub}>
+                            {sub}
+                          </option>
+                        ))}
+                        {editSubCategory &&
+                          !DIREKTORAT_SUBCATEGORIES.includes(editSubCategory) && (
+                            <option value={editSubCategory}>{editSubCategory}</option>
+                          )}
+                      </>
+                    )}
+                    {editUserCategory === "UNIT" &&
+                      unitCategoryOptions.map((un) => (
+                        <option key={un.id} value={un.id}>
+                          [{un.code}] {un.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
               </div>
 
               <div>

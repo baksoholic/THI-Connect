@@ -273,3 +273,65 @@ export async function uploadDocumentToStorage(
       : "Google Drive belum dikonfigurasi, file disimpan di penyimpanan lokal server.",
   };
 }
+
+/**
+ * Hapus berkas fisik dokumen dari Google Drive maupun penyimpanan lokal server.
+ * Tidak melempar error jika berkas sudah tidak ditemukan agar penghapusan metadata DB tetap berjalan.
+ */
+export async function deleteDocumentFromStorage(
+  gdriveFileId: string,
+  storedFilename: string
+): Promise<{ deletedFromCloud: boolean; deletedFromLocal: boolean; warning?: string }> {
+  let deletedFromCloud = false;
+  let deletedFromLocal = false;
+  let warning: string | undefined;
+
+  // 1. Hapus dari Google Drive jika bukan ID lokal
+  if (gdriveFileId && !gdriveFileId.startsWith("local-")) {
+    try {
+      const config = await getGdriveConfig();
+      if (config.isConfigured) {
+        const drive =
+          config.authMode === "oauth"
+            ? getDriveClientFromOAuth(
+                config.oauthClientId,
+                config.oauthClientSecret,
+                config.oauthRefreshToken
+              )
+            : getDriveClient(config.clientEmail, config.privateKey);
+
+        await drive.files.delete({
+          fileId: gdriveFileId,
+          supportsAllDrives: true,
+        });
+        deletedFromCloud = true;
+      } else {
+        warning = "Konfigurasi Google Drive tidak aktif; berkas cloud dilewati.";
+      }
+    } catch (gdriveError: any) {
+      const msg = gdriveError?.message || String(gdriveError);
+      // Abaikan jika file memang sudah tidak ada (404), catat selain itu sebagai warning
+      if (!msg.includes("File not found") && !msg.includes("404")) {
+        console.warn("Gagal menghapus file dari Google Drive:", msg);
+        warning = `File di Google Drive gagal dihapus: ${msg}`;
+      }
+    }
+  }
+
+  // 2. Hapus dari penyimpanan lokal jika ada (untuk file lokal atau sisa fallback)
+  if (storedFilename) {
+    try {
+      const safeName = path.basename(storedFilename);
+      const localPath = path.join(process.cwd(), "public", "uploads", safeName);
+      if (fs.existsSync(localPath)) {
+        await fs.promises.unlink(localPath);
+        deletedFromLocal = true;
+      }
+    } catch (localError: any) {
+      console.warn("Gagal menghapus file lokal:", localError?.message || localError);
+      warning = warning || `File lokal gagal dihapus: ${localError?.message || localError}`;
+    }
+  }
+
+  return { deletedFromCloud, deletedFromLocal, warning };
+}

@@ -17,6 +17,8 @@ import {
   XCircle,
   Edit3,
   Globe,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 import { DocumentItem, SessionUser } from "@/types";
 import AssignAccessModal from "./AssignAccessModal";
@@ -81,6 +83,9 @@ export default function DocumentTable({
   const [newDocIsPublic, setNewDocIsPublic] = useState(false);
   const [newDocDescription, setNewDocDescription] = useState("");
   const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string; direction?: string }>>([]);
+
+  // Modal Konfirmasi Hapus Dokumen (Superadmin)
+  const [deletingDoc, setDeletingDoc] = useState<DocumentItem | null>(null);
 
   useEffect(() => {
     fetch("/api/kpi/organization")
@@ -263,6 +268,28 @@ export default function DocumentTable({
       }
     } catch {
       alert("Terjadi kesalahan saat mengubah tipe dokumen.");
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // Handler: Hapus Dokumen Salah Upload (Superadmin)
+  const confirmDeleteDocument = async () => {
+    if (!deletingDoc) return;
+    setActionLoadingId(deletingDoc.id);
+    try {
+      const res = await fetch(`/api/documents/${deletingDoc.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "Gagal menghapus dokumen.");
+      } else {
+        setDeletingDoc(null);
+        onRefresh();
+      }
+    } catch {
+      alert("Terjadi kesalahan saat menghapus dokumen.");
     } finally {
       setActionLoadingId(null);
     }
@@ -576,7 +603,7 @@ export default function DocumentTable({
                             <Download className="w-4 h-4" />
                           </a>
 
-                          {/* Superadmin: Assign Akses & Ubah Tipe Dokumen */}
+                          {/* Superadmin: Assign Akses, Ubah Tipe, & Hapus Dokumen */}
                           {isSuperadmin && (
                             <>
                               <button
@@ -592,6 +619,14 @@ export default function DocumentTable({
                                 title="Tugaskan Akses Dokumen ke Kepala Unit/Bidang"
                               >
                                 <UserPlus className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setDeletingDoc(doc)}
+                                disabled={actionLoadingId === doc.id}
+                                className="p-1.5 text-gray-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-50"
+                                title="Hapus Dokumen (Salah Upload)"
+                              >
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </>
                           )}
@@ -981,6 +1016,69 @@ export default function DocumentTable({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Dokumen (Superadmin) */}
+      {deletingDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-md w-full overflow-hidden">
+            <div className="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                Konfirmasi Hapus Dokumen
+              </h3>
+              <button
+                onClick={() => setDeletingDoc(null)}
+                disabled={actionLoadingId === deletingDoc.id}
+                className="p-1 rounded-lg hover:bg-white/10 disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs">
+              <p className="text-gray-700 leading-relaxed">
+                Anda yakin ingin menghapus dokumen berikut secara permanen? Berkas fisik di
+                Google Drive / server serta riwayat persetujuan &amp; akses terkait akan ikut
+                terhapus.
+              </p>
+
+              <div className="bg-rose-50/70 p-3.5 rounded-xl border border-rose-200 space-y-1">
+                <p className="font-mono text-[10px] text-rose-700 font-semibold">
+                  {deletingDoc.documentNumber}
+                </p>
+                <p className="font-semibold text-gray-900">{deletingDoc.title}</p>
+                <p className="text-[11px] text-gray-600">
+                  File: <span className="font-medium">{deletingDoc.originalFilename}</span>
+                </p>
+                {deletingDoc.unit?.name && (
+                  <p className="text-[11px] text-gray-600">
+                    Unit: <span className="font-medium">{deletingDoc.unit.name}</span>
+                  </p>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setDeletingDoc(null)}
+                  disabled={actionLoadingId === deletingDoc.id}
+                  className="px-4 py-2 font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDeleteDocument}
+                  disabled={actionLoadingId === deletingDoc.id}
+                  className="px-4 py-2 font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {actionLoadingId === deletingDoc.id ? "Menghapus..." : "Ya, Hapus Dokumen"}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
