@@ -59,6 +59,7 @@ export async function POST(req: Request) {
         await tx.academicEvent.deleteMany();
         await tx.academicPeriod.deleteMany();
         await tx.documentApprovalStep.deleteMany();
+        await tx.documentDeleteRequest.deleteMany();
         await tx.documentAccess.deleteMany();
         await tx.document.deleteMany();
         await tx.approvalFlow.deleteMany();
@@ -114,6 +115,9 @@ export async function POST(req: Request) {
         }
         if (arr("documentApprovalSteps").length) {
           await tx.documentApprovalStep.createMany({ data: arr("documentApprovalSteps") });
+        }
+        if (arr("documentDeleteRequests").length) {
+          await tx.documentDeleteRequest.createMany({ data: arr("documentDeleteRequests") });
         }
         if (arr("notifications").length) {
           await tx.notification.createMany({ data: arr("notifications") });

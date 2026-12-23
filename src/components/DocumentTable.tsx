@@ -87,6 +87,17 @@ export default function DocumentTable({
   // Modal Konfirmasi Hapus Dokumen (Superadmin)
   const [deletingDoc, setDeletingDoc] = useState<DocumentItem | null>(null);
 
+  // Modal Request Hapus Dokumen (Uploader -> Superadmin)
+  const [requestDeleteDoc, setRequestDeleteDoc] = useState<DocumentItem | null>(null);
+  const [deleteRequestReason, setDeleteRequestReason] = useState("");
+
+  // Modal Tinjau Permintaan Hapus (Superadmin)
+  const [reviewDeleteModal, setReviewDeleteModal] = useState<{
+    doc: DocumentItem;
+    request: NonNullable<DocumentItem["deleteRequests"]>[number];
+  } | null>(null);
+  const [deleteReviewNotes, setDeleteReviewNotes] = useState("");
+
   useEffect(() => {
     fetch("/api/kpi/organization")
       .then((r) => (r.ok ? r.json() : { units: [] }))
@@ -290,6 +301,61 @@ export default function DocumentTable({
       }
     } catch {
       alert("Terjadi kesalahan saat menghapus dokumen.");
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // Handler: Uploader Mengajukan Request Hapus Dokumen ke Superadmin
+  const submitDeleteRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!requestDeleteDoc) return;
+    setActionLoadingId(requestDeleteDoc.id);
+    try {
+      const res = await fetch(`/api/documents/${requestDeleteDoc.id}/delete-request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: deleteRequestReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "Gagal mengajukan permintaan hapus.");
+      } else {
+        setRequestDeleteDoc(null);
+        setDeleteRequestReason("");
+        onRefresh();
+      }
+    } catch {
+      alert("Terjadi kesalahan saat mengajukan permintaan hapus.");
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // Handler: Superadmin Menyetujui atau Menolak Request Hapus
+  const submitReviewDeleteRequest = async (action: "APPROVE" | "REJECT") => {
+    if (!reviewDeleteModal) return;
+    setActionLoadingId(reviewDeleteModal.doc.id);
+    try {
+      const res = await fetch(`/api/documents/${reviewDeleteModal.doc.id}/delete-request`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: reviewDeleteModal.request.id,
+          action,
+          reviewNotes: deleteReviewNotes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "Gagal memproses permintaan hapus.");
+      } else {
+        setReviewDeleteModal(null);
+        setDeleteReviewNotes("");
+        onRefresh();
+      }
+    } catch {
+      alert("Terjadi kesalahan saat memproses permintaan hapus.");
     } finally {
       setActionLoadingId(null);
     }
@@ -606,6 +672,24 @@ export default function DocumentTable({
                           {/* Superadmin: Assign Akses, Ubah Tipe, & Hapus Dokumen */}
                           {isSuperadmin && (
                             <>
+                              {(() => {
+                                const pendingDel = doc.deleteRequests?.find(
+                                  (r) => r.status === "PENDING"
+                                );
+                                if (!pendingDel) return null;
+                                return (
+                                  <button
+                                    onClick={() => {
+                                      setReviewDeleteModal({ doc, request: pendingDel });
+                                      setDeleteReviewNotes("");
+                                    }}
+                                    className="px-2.5 py-1 text-[11px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg transition-colors"
+                                    title={`Permintaan hapus dari ${pendingDel.requester?.name || "Uploader"}: ${pendingDel.reason}`}
+                                  >
+                                    Tinjau Hapus
+                                  </button>
+                                );
+                              })()}
                               <button
                                 onClick={() => openEditTypeModal(doc)}
                                 className="p-1.5 text-gray-600 hover:text-[#005929] hover:bg-emerald-50 rounded-lg transition-colors"
@@ -630,6 +714,38 @@ export default function DocumentTable({
                               </button>
                             </>
                           )}
+
+                          {/* Uploader (Non-Superadmin): Request Hapus ke Superadmin */}
+                          {!isSuperadmin &&
+                            doc.uploaderId === user.id &&
+                            (() => {
+                              const pendingDel = doc.deleteRequests?.find(
+                                (r) => r.status === "PENDING"
+                              );
+                              if (pendingDel) {
+                                return (
+                                  <span
+                                    className="px-2 py-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg"
+                                    title={`Menunggu persetujuan Superadmin. Alasan: ${pendingDel.reason}`}
+                                  >
+                                    Menunggu Hapus
+                                  </span>
+                                );
+                              }
+                              return (
+                                <button
+                                  onClick={() => {
+                                    setRequestDeleteDoc(doc);
+                                    setDeleteRequestReason("");
+                                  }}
+                                  disabled={actionLoadingId === doc.id}
+                                  className="p-1.5 text-gray-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-50"
+                                  title="Ajukan Permintaan Hapus ke Superadmin"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              );
+                            })()}
 
                           {/* Kepala Bidang / Kepala Unit / Superadmin: Ajukan ke Alur Approval Yayasan */}
                           {doc.scope !== "INTERNAL_UNIT" &&
@@ -1076,6 +1192,159 @@ export default function DocumentTable({
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   {actionLoadingId === deletingDoc.id ? "Menghapus..." : "Ya, Hapus Dokumen"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Ajukan Permintaan Hapus Dokumen (Uploader -> Superadmin) */}
+      {requestDeleteDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-md w-full overflow-hidden">
+            <div className="px-5 py-4 bg-rose-600 text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <Trash2 className="w-4 h-4" />
+                Ajukan Penghapusan Dokumen
+              </h3>
+              <button
+                onClick={() => setRequestDeleteDoc(null)}
+                disabled={actionLoadingId === requestDeleteDoc.id}
+                className="p-1 rounded-lg hover:bg-white/10 disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={submitDeleteRequest} className="p-5 space-y-4 text-xs">
+              <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-1">
+                <p className="font-mono text-[10px] text-emerald-700 font-semibold">
+                  {requestDeleteDoc.documentNumber}
+                </p>
+                <p className="font-semibold text-gray-900">{requestDeleteDoc.title}</p>
+                <p className="text-[11px] text-gray-500">
+                  File: {requestDeleteDoc.originalFilename}
+                </p>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1.5">
+                  Alasan Penghapusan <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  required
+                  minLength={5}
+                  rows={3}
+                  value={deleteRequestReason}
+                  onChange={(e) => setDeleteRequestReason(e.target.value)}
+                  placeholder="Jelaskan alasan penghapusan (contoh: salah upload file lampiran, nomor surat keliru, duplikat)..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                />
+                <p className="text-[10px] text-gray-400 mt-1">
+                  Permintaan ini akan dikirimkan ke Superadmin untuk ditinjau.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setRequestDeleteDoc(null)}
+                  disabled={actionLoadingId === requestDeleteDoc.id}
+                  className="px-4 py-2 font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    actionLoadingId === requestDeleteDoc.id ||
+                    deleteRequestReason.trim().length < 5
+                  }
+                  className="px-4 py-2 font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl disabled:opacity-50"
+                >
+                  {actionLoadingId === requestDeleteDoc.id
+                    ? "Mengirim..."
+                    : "Kirim Permintaan Hapus"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Tinjau Permintaan Hapus (Superadmin) */}
+      {reviewDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-md w-full overflow-hidden">
+            <div className="px-5 py-4 bg-amber-600 text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                Tinjau Permintaan Hapus Dokumen
+              </h3>
+              <button
+                onClick={() => setReviewDeleteModal(null)}
+                disabled={actionLoadingId === reviewDeleteModal.doc.id}
+                className="p-1 rounded-lg hover:bg-white/10 disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs">
+              <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-1">
+                <p className="font-mono text-[10px] text-emerald-700 font-semibold">
+                  {reviewDeleteModal.doc.documentNumber}
+                </p>
+                <p className="font-semibold text-gray-900">{reviewDeleteModal.doc.title}</p>
+                <p className="text-[11px] text-gray-500">
+                  File: {reviewDeleteModal.doc.originalFilename}
+                </p>
+              </div>
+
+              <div className="bg-amber-50 p-3.5 rounded-xl border border-amber-200 space-y-1.5">
+                <p className="text-[11px] font-bold text-amber-900">
+                  Diajukan oleh: {reviewDeleteModal.request.requester?.name || "Uploader"}
+                </p>
+                <p className="text-gray-800 leading-relaxed">
+                  &ldquo;{reviewDeleteModal.request.reason}&rdquo;
+                </p>
+                <p className="text-[10px] text-amber-700">
+                  Diajukan pada{" "}
+                  {new Date(reviewDeleteModal.request.createdAt).toLocaleString("id-ID")}
+                </p>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1.5">
+                  Catatan Superadmin (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={deleteReviewNotes}
+                  onChange={(e) => setDeleteReviewNotes(e.target.value)}
+                  placeholder="Catatan persetujuan atau alasan penolakan..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => submitReviewDeleteRequest("REJECT")}
+                  disabled={actionLoadingId === reviewDeleteModal.doc.id}
+                  className="px-4 py-2 font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl disabled:opacity-50"
+                >
+                  Tolak Permintaan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => submitReviewDeleteRequest("APPROVE")}
+                  disabled={actionLoadingId === reviewDeleteModal.doc.id}
+                  className="px-4 py-2 font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {actionLoadingId === reviewDeleteModal.doc.id
+                    ? "Memproses..."
+                    : "Setujui & Hapus"}
                 </button>
               </div>
             </div>

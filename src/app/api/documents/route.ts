@@ -106,6 +106,13 @@ export async function GET(req: Request) {
             approver: { select: { id: true, name: true } },
           },
         },
+        deleteRequests: {
+          orderBy: { createdAt: "desc" },
+          include: {
+            requester: { select: { id: true, name: true, email: true } },
+            reviewer: { select: { id: true, name: true } },
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     });

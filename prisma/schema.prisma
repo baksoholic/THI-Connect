@@ -80,6 +80,8 @@ model User {
   workPrograms          WorkProgram[]
   approvalSteps         DocumentApprovalStep[]  @relation("StepApprover")
   moods                 EmployeeMood[]
+  deleteRequestsSent    DocumentDeleteRequest[] @relation("DeleteRequester")
+  deleteRequestsReviewed DocumentDeleteRequest[] @relation("DeleteReviewer")
 
   @@map("users")
 }
@@ -125,6 +127,7 @@ model Document {
   unit               Unit             @relation(fields: [unitId], references: [id])
   accesses           DocumentAccess[]
   approvalSteps      DocumentApprovalStep[]
+  deleteRequests     DocumentDeleteRequest[]
 
   @@map("documents")
 }
@@ -514,4 +517,24 @@ model LandAsset {
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("land_assets")
+}
+
+model DocumentDeleteRequest {
+  id           String    @id @default(uuid())
+  documentId   String    @map("document_id")
+  requesterId  String    @map("requester_id")
+  reason       String
+  status       String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  reviewedById String?   @map("reviewed_by_id")
+  reviewNotes  String?   @map("review_notes")
+  reviewedAt   DateTime? @map("reviewed_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  document     Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  requester    User      @relation("DeleteRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  reviewer     User?     @relation("DeleteReviewer", fields: [reviewedById], references: [id])
+
+  @@index([documentId, status])
+  @@map("document_delete_requests")
 }

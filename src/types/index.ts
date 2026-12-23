@@ -92,4 +92,17 @@ export interface DocumentItem {
     actedAt?: Date | string | null;
     approver?: { id: string; name: string } | null;
   }>;
+  deleteRequests?: Array<{
+    id: string;
+    documentId: string;
+    requesterId: string;
+    reason: string;
+    status: "PENDING" | "APPROVED" | "REJECTED" | string;
+    reviewedById?: string | null;
+    reviewNotes?: string | null;
+    reviewedAt?: Date | string | null;
+    createdAt: Date | string;
+    requester?: { id: string; name: string; email: string };
+    reviewer?: { id: string; name: string } | null;
+  }>;
 }
