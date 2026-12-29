@@ -321,12 +321,33 @@ export default function Sidebar({
         {/* Brand Header inside Sidebar */}
         <div
           className={`flex items-center ${
-            collapsed && !isMobile ? "justify-center px-2" : "justify-between px-3"
-          } py-2.5 border-b border-border`}
+            collapsed && !isMobile ? "justify-center px-1.5" : "justify-between px-3"
+          } py-2.5 border-b border-border gap-1.5`}
         >
-          <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white/90 dark:bg-white/95 flex items-center justify-center p-1 shadow-[0_4px_14px_rgba(0,89,41,0.16)] border border-gold/40 shrink-0">
-              <ThiConnectLogo className="w-7 h-7" />
+          <Link
+            href="/dashboard"
+            className={`flex items-center min-w-0 ${
+              collapsed && !isMobile ? "flex-col gap-1" : "gap-2"
+            }`}
+          >
+            <div
+              className={`flex items-center shrink-0 rounded-xl bg-white/95 dark:bg-white shadow-[0_4px_14px_rgba(0,89,41,0.14)] border border-gold/40 ${
+                collapsed && !isMobile ? "flex-col gap-1 p-1" : "gap-1.5 px-1.5 py-1"
+              }`}
+            >
+              <img
+                src="/logo-thi.png"
+                alt="Logo YPI Tunas Harapan Ilahi"
+                className={`${collapsed && !isMobile ? "w-6 h-6" : "w-7 h-7"} object-contain`}
+              />
+              <span
+                className={`${
+                  collapsed && !isMobile ? "w-5 h-px" : "w-px h-5"
+                } bg-emerald-900/15 shrink-0`}
+              />
+              <ThiConnectLogo
+                className={`${collapsed && !isMobile ? "w-5 h-5" : "w-6 h-6"} shrink-0`}
+              />
             </div>
             {(!collapsed || isMobile) && (
               <div className="min-w-0">

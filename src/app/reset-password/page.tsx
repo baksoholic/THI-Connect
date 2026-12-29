@@ -61,7 +61,13 @@ function ResetPasswordForm() {
       <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
 
       <div className="text-center mb-6">
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/90 border border-white/60 shadow-lg mb-3 backdrop-blur-md">
+        <div className="inline-flex items-center justify-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/90 border border-white/60 shadow-lg mb-3 backdrop-blur-md">
+          <img
+            src="/logo-thi.png"
+            alt="Logo YPI Tunas Harapan Ilahi"
+            className="w-9 h-9 object-contain"
+          />
+          <span className="w-px h-7 bg-emerald-900/15" />
           <ThiConnectLogo className="w-9 h-9" />
         </div>
         <h1 className="text-xl font-bold text-white">Atur Ulang Kata Sandi</h1>
