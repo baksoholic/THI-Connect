@@ -37,6 +37,15 @@ export interface DocumentItem {
   title: string;
   description?: string | null;
   category: string;
+  mainCategory?: string | null;
+  subCategory?: string | null;
+  letterTypeCode?: string | null;
+  letterTypeAbbr?: string | null;
+  numberingMode?: string | null;
+  sequenceNumber?: number | null;
+  reportPeriod?: string | null;
+  documentYear?: number | null;
+  documentDate?: Date | string | null;
   scope?: string;
   isPublic?: boolean;
   originalFilename: string;

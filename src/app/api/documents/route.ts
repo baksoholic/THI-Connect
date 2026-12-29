@@ -2,10 +2,73 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { generateStandardizedFilename } from "@/lib/fileNaming";
 import { uploadDocumentToStorage } from "@/lib/gdrive";
+import { generateArchiveFilename } from "@/lib/fileNaming";
+import {
+  MainCategoryCode,
+  findSuratKeluarType,
+  formatReportPeriod,
+  formatSuratKeluarNumber,
+  formatUnitSlugForFilename,
+  isYayasanAdminRole,
+  parseSequenceFromLetterNumber,
+} from "@/lib/documentCatalog";
 import { SessionUser } from "@/types";
 
+const DOCUMENT_INCLUDE = {
+  uploader: {
+    select: { id: true, name: true, email: true },
+  },
+  approver: {
+    select: { id: true, name: true },
+  },
+  unit: {
+    select: { id: true, code: true, name: true, category: true, parentId: true },
+  },
+  accesses: {
+    include: {
+      user: { select: { id: true, name: true, email: true } },
+    },
+  },
+  approvalSteps: {
+    orderBy: { stepOrder: "asc" as const },
+    include: {
+      approver: { select: { id: true, name: true } },
+    },
+  },
+  deleteRequests: {
+    orderBy: { createdAt: "desc" as const },
+    include: {
+      requester: { select: { id: true, name: true, email: true } },
+      reviewer: { select: { id: true, name: true } },
+    },
+  },
+};
+
+function mapMainToLegacyCategory(
+  mainCategory: MainCategoryCode,
+  subCategory?: string | null,
+  explicitCategory?: string | null
+): string {
+  if (mainCategory === "SURAT_MASUK") return "SURAT_MASUK";
+  if (mainCategory === "SURAT_KELUAR") return "SURAT_KELUAR";
+  if (mainCategory === "LAPORAN") {
+    const sub = (subCategory || "").toUpperCase();
+    if (sub === "BULANAN") return "LAPORAN_BULANAN";
+    if (sub === "TRIWULAN") return "LAPORAN_TRIWULAN";
+    if (sub === "SEMESTER") return "LAPORAN_SEMESTER";
+    if (sub === "TAHUNAN") return "LAPORAN_TAHUNAN";
+    return explicitCategory || "LAPORAN_BULANAN";
+  }
+  return explicitCategory || "DOKUMEN";
+}
+
+/**
+ * GET /api/documents
+ * Mendukung query filtering + RBAC ketat:
+ * - User Yayasan (SUPERADMIN & YAYASAN): dapat melihat semua unit & filter unitId
+ * - User Unit (KEPALA_UNIT, STAFF_TU, KEPALA_BIDANG, dll): SELALU dipaksa unitId = user.unitId
+ */
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
@@ -13,120 +76,193 @@ export async function GET(req: Request) {
   }
 
   const user = session.user as SessionUser;
+  const isYayasan = isYayasanAdminRole(user.role);
+
   const { searchParams } = new URL(req.url);
-  const search = searchParams.get("search") || "";
-  const category = searchParams.get("category") || "";
-  const status = searchParams.get("status") || "";
-  const unitId = searchParams.get("unitId") || "";
+  const q = (searchParams.get("q") || "").trim();
+  const unitIdParam = (searchParams.get("unitId") || "").trim();
+  const bidangIdParam = (searchParams.get("bidangId") || "").trim();
+  const mainCategoryParam = (searchParams.get("mainCategory") || "").trim();
+  const subCategoryParam = (searchParams.get("subCategory") || "").trim();
+  const reportPeriodParam = (searchParams.get("reportPeriod") || "").trim();
+  const numberingModeParam = (searchParams.get("numberingMode") || "").trim();
+  const yearParam = (searchParams.get("year") || "").trim();
+  const dateFromParam = (searchParams.get("dateFrom") || "").trim();
+  const dateToParam = (searchParams.get("dateTo") || "").trim();
+  const statusParam = (searchParams.get("status") || "").trim();
+  const legacyCategoryParam = (searchParams.get("category") || "").trim();
+  const sortParam = searchParams.get("sort") === "oldest" ? "asc" : "desc";
 
   try {
-    const whereClause: any = {};
+    const andClauses: any[] = [];
 
-    // Filter pencarian teks
-    if (search) {
-      whereClause.OR = [
-        { title: { contains: search } },
-        { description: { contains: search } },
-        { documentNumber: { contains: search } },
-        { storedFilename: { contains: search } },
-      ];
+    // 1. RBAC Filter Unit
+    if (isYayasan) {
+      if (unitIdParam) {
+        andClauses.push({ unitId: unitIdParam });
+      }
+      if (bidangIdParam) {
+        andClauses.push({
+          OR: [{ unitId: bidangIdParam }, { unit: { parentId: bidangIdParam } }],
+        });
+      }
+    } else {
+      // User Unit selalu terkunci hanya ke arsip miliknya sendiri (cegah manipulasi URL/query)
+      if (!user.unitId) {
+        return NextResponse.json({ data: [] });
+      }
+      andClauses.push({ unitId: user.unitId });
     }
 
-    if (category) whereClause.category = category;
-    if (status) whereClause.status = status;
-    if (unitId) whereClause.unitId = unitId;
+    // 2. Pencarian teks (Nomor Dokumen, Perihal/Judul, Deskripsi, Periode, Nama File, Nama Unit)
+    if (q) {
+      andClauses.push({
+        OR: [
+          { documentNumber: { contains: q } },
+          { title: { contains: q } },
+          { description: { contains: q } },
+          { reportPeriod: { contains: q } },
+          { storedFilename: { contains: q } },
+          { originalFilename: { contains: q } },
+          { unit: { name: { contains: q } } },
+        ],
+      });
+    }
 
-    // RBAC Data Isolation:
-    // - SUPERADMIN & YAYASAN: melihat seluruh dokumen YAYASAN (dan Superadmin melihat semua).
-    // - STAFF_TU: hanya mengelola dokumen INTERNAL_UNIT milik unitnya sendiri.
-    // - KEPALA_UNIT & KEPALA_BIDANG: dokumen unggahan sendiri, yang di-assign, atau menunggu approval mereka.
-    if (user.role === "STAFF_TU") {
-      whereClause.AND = [
-        {
+    // 3. Filter Kategori Induk (dengan backward-compatibility untuk dokumen lama)
+    if (mainCategoryParam) {
+      if (mainCategoryParam === "SURAT_MASUK") {
+        andClauses.push({
           OR: [
-            { isPublic: true },
+            { mainCategory: "SURAT_MASUK" },
+            { mainCategory: null, category: "SURAT_MASUK" },
+          ],
+        });
+      } else if (mainCategoryParam === "SURAT_KELUAR") {
+        andClauses.push({
+          OR: [
+            { mainCategory: "SURAT_KELUAR" },
+            { mainCategory: null, category: "SURAT_KELUAR" },
+          ],
+        });
+      } else if (mainCategoryParam === "LAPORAN") {
+        andClauses.push({
+          OR: [
+            { mainCategory: "LAPORAN" },
+            { mainCategory: null, category: { startsWith: "LAPORAN" } },
+          ],
+        });
+      } else if (mainCategoryParam === "DOKUMEN") {
+        andClauses.push({
+          OR: [
+            { mainCategory: "DOKUMEN" },
             {
+              mainCategory: null,
               AND: [
-                { scope: "INTERNAL_UNIT" },
-                ...(user.unitId ? [{ unitId: user.unitId }] : [{ uploaderId: user.id }]),
+                { category: { not: "SURAT_MASUK" } },
+                { category: { not: "SURAT_KELUAR" } },
+                { NOT: { category: { startsWith: "LAPORAN" } } },
               ],
             },
           ],
-        },
-      ];
-    } else if (user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG") {
-      whereClause.AND = [
-        {
-          OR: [
-            { isPublic: true },
-            { uploaderId: user.id },
-            {
-              accesses: {
-                some: { userId: user.id },
-              },
-            },
-            ...(user.role === "KEPALA_BIDANG"
-              ? [{ approvalSteps: { some: { approverRole: "KEPALA_BIDANG" } } }]
-              : []),
-          ],
-        },
-      ];
-    } else if (user.role === "YAYASAN") {
-      whereClause.AND = [
-        {
-          OR: [{ scope: "YAYASAN" }, { isPublic: true }],
-        },
-      ];
-    } else if (user.role !== "SUPERADMIN") {
-      whereClause.AND = [
-        {
-          OR: [
-            { isPublic: true },
-            { uploaderId: user.id },
-            { accesses: { some: { userId: user.id } } },
-          ],
-        },
-      ];
+        });
+      }
     }
+
+    if (legacyCategoryParam) {
+      andClauses.push({ category: legacyCategoryParam });
+    }
+
+    // 4. Filter Sub-Kategori / Jenis Surat
+    if (subCategoryParam) {
+      andClauses.push({
+        OR: [
+          { subCategory: subCategoryParam },
+          { letterTypeCode: subCategoryParam },
+        ],
+      });
+    }
+
+    // 5. Filter Periode Laporan (Bulan / Triwulan / Semester / Tahun)
+    if (reportPeriodParam) {
+      andClauses.push({
+        reportPeriod: { contains: reportPeriodParam },
+      });
+    }
+
+    // 6. Filter Mode Nomor (Otomatis / Manual)
+    if (numberingModeParam === "AUTO" || numberingModeParam === "MANUAL") {
+      andClauses.push({ numberingMode: numberingModeParam });
+    }
+
+    // 7. Filter Tahun Dokumen
+    if (yearParam && /^\d{4}$/.test(yearParam)) {
+      const y = parseInt(yearParam, 10);
+      const startOfYear = new Date(`${y}-01-01T00:00:00.000Z`);
+      const endOfYear = new Date(`${y}-12-31T23:59:59.999Z`);
+      andClauses.push({
+        OR: [
+          { documentYear: y },
+          {
+            documentYear: null,
+            createdAt: { gte: startOfYear, lte: endOfYear },
+          },
+        ],
+      });
+    }
+
+    // 8. Filter Rentang Tanggal Dokumen
+    if (dateFromParam) {
+      const fromDate = new Date(`${dateFromParam}T00:00:00.000Z`);
+      if (!Number.isNaN(fromDate.getTime())) {
+        andClauses.push({
+          OR: [
+            { documentDate: { gte: fromDate } },
+            { documentDate: null, createdAt: { gte: fromDate } },
+          ],
+        });
+      }
+    }
+    if (dateToParam) {
+      const toDate = new Date(`${dateToParam}T23:59:59.999Z`);
+      if (!Number.isNaN(toDate.getTime())) {
+        andClauses.push({
+          OR: [
+            { documentDate: { lte: toDate } },
+            { documentDate: null, createdAt: { lte: toDate } },
+          ],
+        });
+      }
+    }
+
+    // 9. Filter Status Persetujuan
+    if (statusParam) {
+      andClauses.push({ status: statusParam });
+    }
+
+    const whereClause = andClauses.length > 0 ? { AND: andClauses } : {};
 
     const documents = await prisma.document.findMany({
       where: whereClause,
-      include: {
-        uploader: { select: { id: true, name: true, email: true } },
-        approver: { select: { id: true, name: true } },
-        unit: { select: { id: true, code: true, name: true, category: true, parentId: true } },
-        accesses: {
-          include: {
-            user: { select: { id: true, name: true, email: true } },
-          },
-        },
-        approvalSteps: {
-          orderBy: { stepOrder: "asc" },
-          include: {
-            approver: { select: { id: true, name: true } },
-          },
-        },
-        deleteRequests: {
-          orderBy: { createdAt: "desc" },
-          include: {
-            requester: { select: { id: true, name: true, email: true } },
-            reviewer: { select: { id: true, name: true } },
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
+      include: DOCUMENT_INCLUDE,
+      orderBy: [{ createdAt: sortParam }],
     });
 
     return NextResponse.json({ data: documents });
   } catch (error: any) {
-    console.error("Error mengambil daftar dokumen:", error);
+    console.error("Error GET documents:", error);
     return NextResponse.json(
-      { message: "Gagal mengambil data dokumen.", error: error.message },
+      { message: "Gagal memuat daftar dokumen.", error: error.message },
       { status: 500 }
     );
   }
 }
 
+/**
+ * POST /api/documents
+ * Mengunggah dokumen baru dengan kategori hierarkis, penomoran Surat Keluar Otomatis/Manual,
+ * periode dinamis Laporan, penamaan file terstandar (`/` -> `-`), dan guard RBAC Unit.
+ */
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
@@ -134,120 +270,367 @@ export async function POST(req: Request) {
   }
 
   const user = session.user as SessionUser;
-
-  // Aturan RBAC: Yayasan bersifat READ-ONLY secara global dan tidak boleh mengunggah dokumen
-  if (user.role === "YAYASAN") {
-    return NextResponse.json(
-      { message: "Akses ditolak: Pihak Yayasan berstatus Read-Only dan tidak dapat mengunggah dokumen." },
-      { status: 403 }
-    );
-  }
+  const isYayasan = isYayasanAdminRole(user.role);
 
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
-    const title = formData.get("title") as string;
-    const description = formData.get("description") as string | null;
-    const category = formData.get("category") as string;
-    const rawDocNumber = formData.get("documentNumber") as string | null;
+    const title = ((formData.get("title") as string) || "").trim();
+    const description = ((formData.get("description") as string) || "").trim();
+    const rawMainCategory = ((formData.get("mainCategory") as string) || "").trim().toUpperCase();
+    const legacyCategory = ((formData.get("category") as string) || "").trim();
+    const subCategory = ((formData.get("subCategory") as string) || "").trim();
+    const letterTypeCodeInput = ((formData.get("letterTypeCode") as string) || "").trim();
+    const numberingModeRaw = ((formData.get("numberingMode") as string) || "AUTO").trim().toUpperCase();
+    const manualDocNumber = ((formData.get("documentNumber") as string) || "").trim();
+    const setAsLastSeq = formData.get("setAsLastSeq") === "true";
 
-    if (!file || !title || !category) {
+    const reportMonth = ((formData.get("reportMonth") as string) || "").trim();
+    const reportQuarter = ((formData.get("reportQuarter") as string) || "").trim();
+    const reportSemester = ((formData.get("reportSemester") as string) || "").trim();
+    const reportYear = ((formData.get("reportYear") as string) || "").trim();
+    const reportPeriodInput = ((formData.get("reportPeriod") as string) || "").trim();
+
+    const docDateInput = ((formData.get("documentDate") as string) || "").trim();
+    const requestedUnitId = ((formData.get("unitId") as string) || "").trim();
+    const isPublic = formData.get("isPublic") === "true";
+    const explicitScope = ((formData.get("scope") as string) || "").trim();
+
+    if (!file || !title) {
       return NextResponse.json(
-        { message: "File, judul dokumen, dan kategori wajib diisi." },
+        { message: "File fisik dan Perihal/Judul dokumen wajib diisi." },
         { status: 400 }
       );
     }
 
-    // Tentukan unit pengunggah
-    let unitCode = user.unitCode || "THI";
-    let targetUnitId = user.unitId;
+    // RBAC Penentuan Unit:
+    // User Yayasan dapat memilih unit tujuan; User Unit terkunci ke unit miliknya sendiri.
+    const finalUnitId = isYayasan && requestedUnitId ? requestedUnitId : user.unitId;
+    if (!finalUnitId) {
+      return NextResponse.json(
+        { message: "Akun atau tujuan unggah belum memiliki unit kerja yang valid." },
+        { status: 400 }
+      );
+    }
+    const targetUnit = await prisma.unit.findUnique({
+      where: { id: finalUnitId },
+      select: { id: true, code: true, name: true },
+    });
 
-    if (!targetUnitId) {
-      // Jika Superadmin belum diset unitId, cari unit YAYASAN atau default
-      const defaultUnit = await prisma.unit.findFirst({
-        where: { code: "YAYASAN" },
-      });
-      targetUnitId = defaultUnit?.id;
-      unitCode = defaultUnit?.code || "THI";
+    if (!targetUnit) {
+      return NextResponse.json(
+        { message: "Unit kerja tujuan tidak ditemukan." },
+        { status: 400 }
+      );
     }
 
-    // Scope dokumen: STAFF_TU otomatis INTERNAL_UNIT dengan penomoran terpisah dari Yayasan
-    const requestedScope = formData.get("scope") as string | null;
-    const isPublic = formData.get("isPublic") === "true";
-    const scope =
-      user.role === "STAFF_TU" || requestedScope === "INTERNAL_UNIT"
-        ? "INTERNAL_UNIT"
-        : "YAYASAN";
+    // Tentukan mainCategory (support payload baru maupun payload lama)
+    let mainCategory: MainCategoryCode = "DOKUMEN";
+    if (
+      rawMainCategory === "DOKUMEN" ||
+      rawMainCategory === "SURAT_MASUK" ||
+      rawMainCategory === "SURAT_KELUAR" ||
+      rawMainCategory === "LAPORAN"
+    ) {
+      mainCategory = rawMainCategory;
+    } else if (legacyCategory === "SURAT_MASUK") {
+      mainCategory = "SURAT_MASUK";
+    } else if (legacyCategory === "SURAT_KELUAR") {
+      mainCategory = "SURAT_KELUAR";
+    } else if (legacyCategory.startsWith("LAPORAN")) {
+      mainCategory = "LAPORAN";
+    }
 
-    // Auto-generate nomor surat/dokumen jika belum diisi manual
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    const numberPrefix = scope === "INTERNAL_UNIT" ? "INT" : "DOC";
-    const documentNumber =
-      rawDocNumber?.trim() ||
-      `${numberPrefix}/${unitCode}/${dateStr}/${Math.floor(1000 + Math.random() * 9000)}`;
+    const parsedDocDate = docDateInput ? new Date(docDateInput) : new Date();
+    const documentDate = Number.isNaN(parsedDocDate.getTime()) ? new Date() : parsedDocDate;
+    const documentYear = documentDate.getFullYear();
+    const unitSlug = formatUnitSlugForFilename(targetUnit.code);
 
-    // Pipa Penamaan Otomatis: [KODE-UNIT]-[YYYYMMDD]-[UNIX-TIMESTAMP]-[NAMA-ASLI]
-    const { storedFilename } = generateStandardizedFilename(unitCode, file.name);
+    let finalSubCategory: string | null = subCategory || null;
+    let letterTypeCode: string | null = null;
+    let letterTypeAbbr: string | null = null;
+    let numberingMode: string | null = null;
+    let sequenceNumber: number | null = null;
+    let finalReportPeriod: string | null = null;
+    let finalDocNumber = manualDocNumber;
 
-    // Konversi file ke buffer
+    // 1. Logika Khusus SURAT KELUAR (Otomatis vs Input Manual)
+    if (mainCategory === "SURAT_KELUAR") {
+      const typeObj = findSuratKeluarType(letterTypeCodeInput || subCategory);
+      if (!typeObj) {
+        return NextResponse.json(
+          { message: "Jenis Surat Keluar (01-19) wajib dipilih." },
+          { status: 400 }
+        );
+      }
+
+      letterTypeCode = typeObj.code;
+      letterTypeAbbr = typeObj.abbr;
+      finalSubCategory = typeObj.code;
+      numberingMode = numberingModeRaw === "MANUAL" ? "MANUAL" : "AUTO";
+
+      if (numberingMode === "AUTO") {
+        // Transaksi atomik untuk reservasi nomor urut berikutnya agar bebas race condition
+        const reserved = await prisma.$transaction(async (tx) => {
+          const counter = await tx.letterSequenceCounter.findUnique({
+            where: {
+              letterCode_year: {
+                letterCode: typeObj.code,
+                year: documentYear,
+              },
+            },
+          });
+
+          const maxAgg = await tx.document.aggregate({
+            where: {
+              letterTypeCode: typeObj.code,
+              documentYear,
+              numberingMode: "AUTO",
+            },
+            _max: { sequenceNumber: true },
+          });
+
+          let candidateSeq =
+            Math.max(counter?.lastSeq || 0, maxAgg._max?.sequenceNumber || 0) + 1;
+          let candidateNumber = formatSuratKeluarNumber({
+            letterCode: typeObj.code,
+            sequenceNumber: candidateSeq,
+            abbr: typeObj.abbr,
+            date: documentDate,
+          });
+
+          // Skip jika nomor persis tersebut sudah pernah diinput manual
+          let guard = 0;
+          while (guard < 50) {
+            const exists = await tx.document.findUnique({
+              where: { documentNumber: candidateNumber },
+              select: { id: true },
+            });
+            if (!exists) break;
+            candidateSeq += 1;
+            candidateNumber = formatSuratKeluarNumber({
+              letterCode: typeObj.code,
+              sequenceNumber: candidateSeq,
+              abbr: typeObj.abbr,
+              date: documentDate,
+            });
+            guard += 1;
+          }
+
+          await tx.letterSequenceCounter.upsert({
+            where: {
+              letterCode_year: {
+                letterCode: typeObj.code,
+                year: documentYear,
+              },
+            },
+            update: { lastSeq: candidateSeq },
+            create: {
+              letterCode: typeObj.code,
+              year: documentYear,
+              lastSeq: candidateSeq,
+            },
+          });
+
+          return { seq: candidateSeq, number: candidateNumber };
+        });
+
+        sequenceNumber = reserved.seq;
+        finalDocNumber = reserved.number;
+      } else {
+        // Mode MANUAL (Arsip dokumen lama)
+        if (!finalDocNumber) {
+          return NextResponse.json(
+            {
+              message:
+                "Nomor surat wajib diisi saat menggunakan Mode Penomoran Manual.",
+            },
+            { status: 400 }
+          );
+        }
+
+        const dup = await prisma.document.findUnique({
+          where: { documentNumber: finalDocNumber },
+          select: { id: true },
+        });
+        if (dup) {
+          return NextResponse.json(
+            {
+              message: `Nomor dokumen "${finalDocNumber}" sudah terdaftar. Nomor surat tidak boleh duplikat.`,
+            },
+            { status: 409 }
+          );
+        }
+
+        const parsedSeq = parseSequenceFromLetterNumber(finalDocNumber);
+        sequenceNumber = parsedSeq;
+
+        // Hanya update counter last_seq jika user secara eksplisit mencentang opsi
+        if (setAsLastSeq && parsedSeq !== null) {
+          await prisma.letterSequenceCounter.upsert({
+            where: {
+              letterCode_year: {
+                letterCode: typeObj.code,
+                year: documentYear,
+              },
+            },
+            update: { lastSeq: parsedSeq },
+            create: {
+              letterCode: typeObj.code,
+              year: documentYear,
+              lastSeq: parsedSeq,
+            },
+          });
+        }
+      }
+    } else if (mainCategory === "LAPORAN") {
+      // 2. Logika Khusus LAPORAN
+      finalSubCategory = (subCategory || "BULANAN").toUpperCase();
+      finalReportPeriod =
+        reportPeriodInput ||
+        formatReportPeriod({
+          subCategory: finalSubCategory,
+          month: reportMonth,
+          quarter: reportQuarter,
+          semester: reportSemester,
+          year: reportYear || documentYear,
+        });
+
+      if (finalDocNumber) {
+        const dup = await prisma.document.findUnique({
+          where: { documentNumber: finalDocNumber },
+          select: { id: true },
+        });
+        if (dup) {
+          return NextResponse.json(
+            { message: `Nomor dokumen "${finalDocNumber}" sudah terdaftar.` },
+            { status: 409 }
+          );
+        }
+      } else {
+        const rand = Math.floor(1000 + Math.random() * 9000);
+        finalDocNumber = `LAP/${unitSlug}/${finalSubCategory}/${documentYear}/${rand}`;
+      }
+    } else {
+      // 3. Logika DOKUMEN (Non-Surat) & SURAT_MASUK
+      if (finalDocNumber) {
+        const dup = await prisma.document.findUnique({
+          where: { documentNumber: finalDocNumber },
+          select: { id: true },
+        });
+        if (dup) {
+          return NextResponse.json(
+            { message: `Nomor dokumen "${finalDocNumber}" sudah terdaftar.` },
+            { status: 409 }
+          );
+        }
+      } else {
+        const prefix = mainCategory === "SURAT_MASUK" ? "SM" : "DOK";
+        const rand = Math.floor(1000 + Math.random() * 9000);
+        finalDocNumber = `${prefix}/${unitSlug}/${documentYear}/${rand}`;
+      }
+    }
+
+    // 4. Penamaan File Otomatis terstandar (`/` diganti `-`)
+    const { storedFilename } = generateArchiveFilename({
+      mainCategory,
+      subCategory: finalSubCategory,
+      letterTypeCode,
+      letterTypeAbbr,
+      unitCode: targetUnit.code,
+      documentYear,
+      documentNumber: finalDocNumber,
+      reportPeriod: finalReportPeriod,
+      title,
+      originalFilename: file.name,
+    });
+
+    // 5. Upload fisik ke Google Drive Yayasan (atau local fallback)
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-
-    // Unggah ke Google Drive (atau fallback lokal)
-    const storageResult = await uploadDocumentToStorage(
+    const uploadResult = await uploadDocumentToStorage(
       buffer,
       file.type || "application/pdf",
       storedFilename
     );
 
-    // Simpan metadata ke database
-    const document = await prisma.document.create({
+    const effectiveScope =
+      explicitScope === "INTERNAL_UNIT" || explicitScope === "YAYASAN"
+        ? explicitScope
+        : user.role === "STAFF_TU"
+        ? "INTERNAL_UNIT"
+        : "YAYASAN";
+
+    const finalCategoryColumn = mapMainToLegacyCategory(
+      mainCategory,
+      finalSubCategory,
+      legacyCategory
+    );
+
+    const doc = await prisma.document.create({
       data: {
-        documentNumber,
+        documentNumber: finalDocNumber,
         title,
-        description: description?.trim() || null,
-        category,
-        scope,
+        description: description || null,
+        category: finalCategoryColumn,
+        mainCategory,
+        subCategory: finalSubCategory,
+        letterTypeCode,
+        letterTypeAbbr,
+        numberingMode,
+        sequenceNumber,
+        reportPeriod: finalReportPeriod,
+        documentYear,
+        documentDate,
+        scope: effectiveScope,
         isPublic,
         originalFilename: file.name,
         storedFilename,
-        gdriveFileId: storageResult.fileId,
-        gdriveWebViewLink: storageResult.webViewLink,
-        gdriveDownloadLink: storageResult.downloadLink,
-        mimeType: file.type || "application/octet-stream",
-        fileSizeBytes: buffer.length,
+        gdriveFileId: uploadResult.fileId,
+        gdriveWebViewLink: uploadResult.webViewLink,
+        gdriveDownloadLink: uploadResult.downloadLink,
+        mimeType: file.type || "application/pdf",
+        fileSizeBytes: file.size,
         uploaderId: user.id,
-        unitId: targetUnitId!,
+        unitId: targetUnit.id,
         status: "SUBMITTED",
       },
       include: {
-        unit: true,
-        uploader: { select: { id: true, name: true, email: true } },
+        unit: { select: { name: true, code: true } },
+        uploader: { select: { name: true } },
       },
     });
 
-    // Catat ke Audit Log
     await prisma.auditLog.create({
       data: {
         userId: user.id,
-        action: "UPLOAD",
+        action: "UPLOAD_DOCUMENT",
         entityType: "DOCUMENT",
-        entityId: document.id,
-        details: `Mengunggah dokumen ${document.storedFilename} (${document.documentNumber})`,
+        entityId: doc.id,
+        details: `Mengunggah [${mainCategory}${finalSubCategory ? ` / ${finalSubCategory}` : ""}] "${doc.title}" (${doc.documentNumber}) untuk unit ${targetUnit.name} → ${storedFilename}`,
       },
     });
 
     return NextResponse.json(
       {
-        message: "Dokumen berhasil diunggah dan disimpan ke Google Drive Yayasan.",
-        data: document,
+        message: uploadResult.isCloudStorage
+          ? "Dokumen berhasil diunggah ke Google Drive Yayasan."
+          : "Dokumen disimpan ke penyimpanan lokal server (Google Drive belum dikonfigurasi/gagal).",
+        data: doc,
+        isCloudStorage: uploadResult.isCloudStorage,
       },
       { status: 201 }
     );
   } catch (error: any) {
-    console.error("Error saat mengunggah dokumen:", error);
+    console.error("Error POST documents:", error);
+    if (error?.code === "P2002") {
+      return NextResponse.json(
+        { message: "Nomor dokumen sudah terdaftar di database (duplikat)." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
-      { message: "Terjadi kesalahan saat memproses unggahan dokumen.", error: error.message },
+      { message: "Gagal mengunggah dokumen.", error: error.message },
       { status: 500 }
     );
   }

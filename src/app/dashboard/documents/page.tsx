@@ -44,6 +44,13 @@ function DocumentsContent() {
 
   const isYayasan = user.role === "YAYASAN";
   const isSuperadmin = user.role === "SUPERADMIN";
+  const hasAllUnitAccess = isSuperadmin || isYayasan;
+  const defaultMainCategory =
+    initialDirection === "MASUK"
+      ? "SURAT_MASUK"
+      : initialDirection === "KELUAR"
+      ? "SURAT_KELUAR"
+      : "DOKUMEN";
 
   // Filter Dokumen berdasarkan Tab
   const displayedDocs = documents.filter((doc) => {
@@ -64,27 +71,25 @@ function DocumentsContent() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-            <FileText className="w-6 h-6 text-emerald-700" />
-            Manajemen Dokumen & Persuratan
+            <FileText className="w-6 h-6 text-[#005929]" />
+            Manajemen Dokumen, Persuratan &amp; Laporan
           </h1>
           <p className="text-xs text-gray-500 mt-1">
-            Pengarsipan otomatis ke Google Drive Yayasan dengan format penamaan terstandarisasi.
+            Pengarsipan terstandar THI-Connect ke Google Drive Yayasan dengan penomoran otomatis.
           </p>
         </div>
 
-        {!isYayasan && (
-          <button
-            onClick={() => setIsUploadOpen(true)}
-            className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-emerald-700/20 transition-all flex items-center gap-2 shrink-0 self-start sm:self-auto"
-          >
-            <UploadCloud className="w-4 h-4" />
-            Unggah Dokumen Baru
-          </button>
-        )}
+        <button
+          onClick={() => setIsUploadOpen(true)}
+          className="px-5 py-2.5 bg-[#005929] hover:bg-[#00834A] text-white text-xs font-bold rounded-2xl shadow-md shadow-emerald-700/20 transition-all flex items-center gap-2 shrink-0 self-start sm:self-auto"
+        >
+          <UploadCloud className="w-4 h-4" />
+          Unggah Dokumen Baru
+        </button>
       </div>
 
-      {/* Tab Navigasi Khusus Kepala Unit / Bidang */}
-      {!isYayasan && !isSuperadmin && (
+      {/* Tab Navigasi Khusus User Unit */}
+      {!hasAllUnitAccess && (
         <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
           <button
             onClick={() => setActiveTab("all")}
@@ -150,6 +155,7 @@ function DocumentsContent() {
         onClose={() => setIsUploadOpen(false)}
         user={user}
         onSuccess={fetchDocuments}
+        defaultMainCategory={defaultMainCategory}
       />
     </div>
   );

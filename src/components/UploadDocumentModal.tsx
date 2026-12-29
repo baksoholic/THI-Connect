@@ -1,8 +1,31 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, UploadCloud, FileText, CheckCircle2, AlertCircle, Globe } from "lucide-react";
-import { generateStandardizedFilename } from "@/lib/fileNaming";
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  X,
+  UploadCloud,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
+  Globe,
+  Lock,
+  Calendar,
+  Hash,
+  Sparkles,
+} from "lucide-react";
+import { generateArchiveFilename } from "@/lib/fileNaming";
+import {
+  BULAN_INDONESIA,
+  DOKUMEN_SUBCATEGORIES,
+  LAPORAN_SUBCATEGORIES,
+  MainCategoryCode,
+  SEMESTER_OPTIONS,
+  SURAT_KELUAR_TYPES,
+  SURAT_MASUK_SUBCATEGORIES,
+  TRIWULAN_OPTIONS,
+  formatReportPeriod,
+  isYayasanAdminRole,
+} from "@/lib/documentCatalog";
 import { SessionUser } from "@/types";
 
 interface UploadDocumentModalProps {
@@ -10,6 +33,14 @@ interface UploadDocumentModalProps {
   onClose: () => void;
   user: SessionUser;
   onSuccess: () => void;
+  defaultMainCategory?: MainCategoryCode;
+}
+
+interface OrgUnitOption {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
 }
 
 export default function UploadDocumentModal({
@@ -17,40 +48,172 @@ export default function UploadDocumentModal({
   onClose,
   user,
   onSuccess,
+  defaultMainCategory = "DOKUMEN",
 }: UploadDocumentModalProps) {
+  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const currentYearStr = useMemo(() => String(new Date().getFullYear()), []);
+  const isYayasan = isYayasanAdminRole(user.role);
+
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("SURAT_MASUK");
-  const [documentNumber, setDocumentNumber] = useState("");
+  const [unitId, setUnitId] = useState(user.unitId || "");
+  const [units, setUnits] = useState<OrgUnitOption[]>([]);
+  const [documentDate, setDocumentDate] = useState(todayStr);
+
+  // Kategori Hierarkis (3 Induk: DOKUMEN | SURAT | LAPORAN)
+  const [parentTab, setParentTab] = useState<"DOKUMEN" | "SURAT" | "LAPORAN">(
+    defaultMainCategory === "SURAT_MASUK" || defaultMainCategory === "SURAT_KELUAR"
+      ? "SURAT"
+      : defaultMainCategory === "LAPORAN"
+      ? "LAPORAN"
+      : "DOKUMEN"
+  );
+  const [suratDirection, setSuratDirection] = useState<"SURAT_MASUK" | "SURAT_KELUAR">(
+    defaultMainCategory === "SURAT_KELUAR" ? "SURAT_KELUAR" : "SURAT_MASUK"
+  );
+
+  const mainCategory: MainCategoryCode =
+    parentTab === "SURAT" ? suratDirection : parentTab;
+
+  // Sub-kategori per induk
+  const [dokumenSub, setDokumenSub] = useState<string>(DOKUMEN_SUBCATEGORIES[0].code);
+  const [suratMasukSub, setSuratMasukSub] = useState<string>(
+    SURAT_MASUK_SUBCATEGORIES[0].code
+  );
+  const [suratKeluarCode, setSuratKeluarCode] = useState<string>("01");
+  const [laporanSub, setLaporanSub] = useState<string>("BULANAN");
+
+  // Penomoran Surat Keluar (Otomatis vs Manual)
+  const [numberingMode, setNumberingMode] = useState<"AUTO" | "MANUAL">("AUTO");
+  const [autoPreviewNumber, setAutoPreviewNumber] = useState<string>("");
+  const [isLoadingSeq, setIsLoadingSeq] = useState(false);
+  const [manualNumber, setManualNumber] = useState("");
+  const [setAsLastSeq, setSetAsLastSeq] = useState(false);
+
+  // Periode Dinamis Laporan
+  const [reportMonth, setReportMonth] = useState<string>(
+    BULAN_INDONESIA[new Date().getMonth()] || "Januari"
+  );
+  const [reportQuarter, setReportQuarter] = useState<string>("Triwulan I");
+  const [reportSemester, setReportSemester] = useState<string>("Semester Ganjil");
+  const [reportYear, setReportYear] = useState<string>(currentYearStr);
+  const [reportAcademicYear, setReportAcademicYear] = useState<string>("2026/2027");
+
   const [isPublic, setIsPublic] = useState(false);
-  const [docTypes, setDocTypes] = useState<Array<{ code: string; name: string }>>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
-    fetch("/api/document-types")
-      .then((r) => (r.ok ? r.json() : { data: [] }))
+    setUnitId(user.unitId || "");
+    fetch("/api/kpi/organization")
+      .then((r) => (r.ok ? r.json() : { units: [] }))
       .then((res) => {
-        if (res.data?.length) {
-          setDocTypes(res.data);
-          setCategory((prev) =>
-            res.data.some((t: any) => t.code === prev) ? prev : res.data[0].code
-          );
-        }
+        const list = (res.units || []) as OrgUnitOption[];
+        setUnits(list);
       })
       .catch(() => {});
-  }, [isOpen]);
+  }, [isOpen, user.unitId]);
+
+  useEffect(() => {
+    if (defaultMainCategory === "SURAT_MASUK") {
+      setParentTab("SURAT");
+      setSuratDirection("SURAT_MASUK");
+    } else if (defaultMainCategory === "SURAT_KELUAR") {
+      setParentTab("SURAT");
+      setSuratDirection("SURAT_KELUAR");
+    } else if (defaultMainCategory === "LAPORAN") {
+      setParentTab("LAPORAN");
+    } else {
+      setParentTab("DOKUMEN");
+    }
+  }, [defaultMainCategory, isOpen]);
+
+  // Hitung nomor surat otomatis dari server setiap kali jenis surat / tanggal berubah
+  useEffect(() => {
+    if (!isOpen || mainCategory !== "SURAT_KELUAR" || numberingMode !== "AUTO") {
+      return;
+    }
+    let active = true;
+    setIsLoadingSeq(true);
+    fetch(
+      `/api/documents/next-number?letterCode=${encodeURIComponent(
+        suratKeluarCode
+      )}&date=${encodeURIComponent(documentDate)}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (active && res?.previewNumber) {
+          setAutoPreviewNumber(res.previewNumber);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoadingSeq(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, mainCategory, numberingMode, suratKeluarCode, documentDate]);
 
   if (!isOpen) return null;
 
-  const unitCode = user.unitCode || "THI";
+  const selectedUnitObj = units.find((u) => u.id === unitId);
+  const effectiveUnitCode = selectedUnitObj?.code || user.unitCode || "YAYASAN";
 
-  // Hitung preview auto-generate nama file
-  const previewName = file
-    ? generateStandardizedFilename(unitCode, file.name).storedFilename
-    : `[${unitCode}]-[YYYYMMDD]-[TIMESTAMP]-[NAMA-FILE].pdf`;
+  const activeSubCategory =
+    mainCategory === "DOKUMEN"
+      ? dokumenSub
+      : mainCategory === "SURAT_MASUK"
+      ? suratMasukSub
+      : mainCategory === "SURAT_KELUAR"
+      ? suratKeluarCode
+      : laporanSub;
+
+  const activeSuratType = SURAT_KELUAR_TYPES.find((s) => s.code === suratKeluarCode);
+
+  const computedReportYear =
+    laporanSub === "SEMESTER" ? reportAcademicYear : reportYear;
+
+  const computedReportPeriod =
+    mainCategory === "LAPORAN"
+      ? formatReportPeriod({
+          subCategory: laporanSub,
+          month: reportMonth,
+          quarter: reportQuarter,
+          semester: reportSemester,
+          year: computedReportYear,
+        })
+      : null;
+
+  const docYear = (() => {
+    const parsed = new Date(documentDate);
+    return Number.isNaN(parsed.getTime())
+      ? new Date().getFullYear()
+      : parsed.getFullYear();
+  })();
+
+  const effectiveDocNumberForPreview =
+    mainCategory === "SURAT_KELUAR"
+      ? numberingMode === "AUTO"
+        ? autoPreviewNumber || `01.001/${activeSuratType?.abbr || "SK"}-THI/I/${docYear}`
+        : manualNumber || "03.020/SPm-THI/IX/2026"
+      : manualNumber || null;
+
+  const previewFilename = generateArchiveFilename({
+    mainCategory,
+    subCategory: activeSubCategory,
+    letterTypeCode: mainCategory === "SURAT_KELUAR" ? suratKeluarCode : null,
+    letterTypeAbbr: mainCategory === "SURAT_KELUAR" ? activeSuratType?.abbr : null,
+    unitCode: effectiveUnitCode,
+    documentYear: docYear,
+    documentNumber: effectiveDocNumberForPreview,
+    reportPeriod: computedReportPeriod,
+    title: title || "PERIHAL-DOKUMEN",
+    originalFilename: file?.name || "dokumen.pdf",
+  }).storedFilename;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +222,11 @@ export default function UploadDocumentModal({
       return;
     }
     if (!title.trim()) {
-      setErrorMsg("Judul dokumen wajib diisi.");
+      setErrorMsg("Perihal / Judul dokumen wajib diisi.");
+      return;
+    }
+    if (mainCategory === "SURAT_KELUAR" && numberingMode === "MANUAL" && !manualNumber.trim()) {
+      setErrorMsg("Nomor surat wajib diisi untuk mode Input Manual.");
       return;
     }
 
@@ -69,14 +236,40 @@ export default function UploadDocumentModal({
     try {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("title", title);
+      formData.append("title", title.trim());
       if (description.trim()) {
         formData.append("description", description.trim());
       }
-      formData.append("category", category);
+      formData.append("mainCategory", mainCategory);
+      formData.append("subCategory", activeSubCategory);
+      formData.append("documentDate", documentDate);
       formData.append("isPublic", String(isPublic));
-      if (documentNumber.trim()) {
-        formData.append("documentNumber", documentNumber);
+
+      if (isYayasan && unitId) {
+        formData.append("unitId", unitId);
+      }
+
+      if (mainCategory === "SURAT_KELUAR") {
+        formData.append("letterTypeCode", suratKeluarCode);
+        formData.append("numberingMode", numberingMode);
+        if (numberingMode === "MANUAL") {
+          formData.append("documentNumber", manualNumber.trim());
+          formData.append("setAsLastSeq", String(setAsLastSeq));
+        }
+      } else {
+        if (manualNumber.trim()) {
+          formData.append("documentNumber", manualNumber.trim());
+        }
+      }
+
+      if (mainCategory === "LAPORAN") {
+        formData.append("reportMonth", reportMonth);
+        formData.append("reportQuarter", reportQuarter);
+        formData.append("reportSemester", reportSemester);
+        formData.append("reportYear", computedReportYear);
+        if (computedReportPeriod) {
+          formData.append("reportPeriod", computedReportPeriod);
+        }
       }
 
       const res = await fetch("/api/documents", {
@@ -85,12 +278,15 @@ export default function UploadDocumentModal({
       });
 
       const data = await res.json();
-
       if (!res.ok) {
         throw new Error(data.message || "Gagal mengunggah dokumen.");
       }
 
-      // Berhasil
+      setFile(null);
+      setTitle("");
+      setDescription("");
+      setManualNumber("");
+      setSetAsLastSeq(false);
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -101,185 +297,557 @@ export default function UploadDocumentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden border border-gray-100">
-        <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50 shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2.5 sm:p-4 animate-in fade-in duration-150">
+      <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-emerald-900/10">
+        {/* Header */}
+        <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-[#005929] to-[#00834A] text-white shrink-0">
           <div>
-            <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-              <UploadCloud className="w-5 h-5 text-emerald-600" />
-              Unggah Dokumen Baru
+            <h2 className="text-sm sm:text-base font-bold flex items-center gap-2">
+              <UploadCloud className="w-5 h-5 text-[#D6AD50]" />
+              Unggah Arsip Dokumen, Surat &amp; Laporan
             </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              File otomatis disimpan ke Google Drive Yayasan
+            <p className="text-[11px] text-emerald-100 mt-0.5">
+              Penomoran terstandar THI &amp; penyimpanan otomatis ke Google Drive Yayasan
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+            className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="p-4 sm:p-6 space-y-3 sm:space-y-4 overflow-y-auto flex-1">
-          {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+          <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+            {errorMsg && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
-          {/* Drag & Drop or File Picker */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Berkas Fisik (PDF / Dokumen) <span className="text-rose-500">*</span>
-            </label>
-            <div className="border-2 border-dashed border-gray-200 hover:border-emerald-500 rounded-xl p-4 text-center cursor-pointer transition-colors bg-gray-50/30">
-              <input
-                type="file"
-                id="docFileInput"
-                accept=".pdf,.doc,.docx,.xls,.xlsx"
-                className="hidden"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    setFile(e.target.files[0]);
-                  }
-                }}
-              />
-              <label htmlFor="docFileInput" className="cursor-pointer">
-                <FileText className="w-8 h-8 text-emerald-600 mx-auto mb-1.5" />
-                {file ? (
-                  <div>
-                    <span className="text-xs font-semibold text-emerald-700 block">
-                      {file.name}
-                    </span>
-                    <span className="text-[10px] text-gray-400">
-                      {(file.size / 1024 / 1024).toFixed(2)} MB
-                    </span>
-                  </div>
-                ) : (
-                  <div>
-                    <span className="text-xs font-semibold text-gray-700 block">
-                      Klik untuk memilih file dokumen
-                    </span>
-                    <span className="text-[11px] text-gray-400">
-                      Format disarankan: PDF (Maks. 25MB)
-                    </span>
-                  </div>
-                )}
-              </label>
-            </div>
-          </div>
-
-          {/* Auto-rename preview callout */}
-          <div className="p-3 bg-emerald-50/60 border border-emerald-100 rounded-xl">
-            <span className="text-[11px] font-semibold text-emerald-900 block flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              Sistem Auto-Generate Nama Dokumen:
-            </span>
-            <code className="text-[11px] text-emerald-800 break-all font-mono block mt-1 bg-white/80 p-1.5 rounded border border-emerald-200">
-              {previewName}
-            </code>
-          </div>
-
-          {/* Judul Dokumen */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Perihal / Judul Dokumen <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="Contoh: Laporan Pertanggungjawaban Kegiatan Semester 1"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-
-          {/* Deskripsi / Pokok Isi Dokumen */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Deskripsi Dokumen <span className="text-gray-400">(Opsional)</span>
-            </label>
-            <textarea
-              rows={2}
-              placeholder="Terangkan isi dokumen, misalnya untuk Notulensi Rapat: pokok pembahasan & keputusan rapat..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full text-xs px-3.5 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-
-          {/* Kategori & Nomor Dokumen */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* 1. Struktur Kategori Induk (3 Tab) */}
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                Kategori Dokumen <span className="text-rose-500">*</span>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                1. Kategori Induk Arsip <span className="text-rose-500">*</span>
               </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-              >
-                {docTypes.length > 0 ? (
-                  docTypes.map((dt) => (
-                    <option key={dt.code} value={dt.code}>
-                      {dt.name}
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: "DOKUMEN", label: "Dokumen", sub: "Non-Surat" },
+                  { id: "SURAT", label: "Surat", sub: "Masuk & Keluar" },
+                  { id: "LAPORAN", label: "Laporan", sub: "Periodik Unit" },
+                ].map((tab) => {
+                  const active = parentTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() =>
+                        setParentTab(tab.id as "DOKUMEN" | "SURAT" | "LAPORAN")
+                      }
+                      className={`p-2.5 rounded-xl border text-left transition-all ${
+                        active
+                          ? "bg-emerald-50 border-[#005929] ring-2 ring-[#005929]/20"
+                          : "bg-white border-gray-200 hover:border-emerald-300"
+                      }`}
+                    >
+                      <span
+                        className={`block font-bold text-xs ${
+                          active ? "text-[#005929]" : "text-gray-800"
+                        }`}
+                      >
+                        {tab.label}
+                      </span>
+                      <span className="block text-[10px] text-gray-500 mt-0.5">
+                        {tab.sub}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Sub-toggle Surat Masuk vs Surat Keluar */}
+              {parentTab === "SURAT" && (
+                <div className="mt-2 grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setSuratDirection("SURAT_MASUK")}
+                    className={`py-1.5 rounded-lg font-semibold text-xs transition-all ${
+                      suratDirection === "SURAT_MASUK"
+                        ? "bg-white text-[#005929] shadow-xs"
+                        : "text-gray-600 hover:text-gray-900"
+                    }`}
+                  >
+                    Surat Masuk
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSuratDirection("SURAT_KELUAR")}
+                    className={`py-1.5 rounded-lg font-semibold text-xs transition-all ${
+                      suratDirection === "SURAT_KELUAR"
+                        ? "bg-white text-[#005929] shadow-xs"
+                        : "text-gray-600 hover:text-gray-900"
+                    }`}
+                  >
+                    Surat Keluar (01–19)
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Unit Kerja (Terkunci untuk User Unit) & Tanggal Dokumen */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1">
+                  <span>
+                    Unit / Bidang <span className="text-rose-500">*</span>
+                  </span>
+                  {!isYayasan && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                      <Lock className="w-2.5 h-2.5" />
+                      Terkunci sesuai unit
+                    </span>
+                  )}
+                </label>
+                <select
+                  value={unitId}
+                  disabled={!isYayasan}
+                  onChange={(e) => setUnitId(e.target.value)}
+                  className={`w-full text-xs px-3 py-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-[#005929]/30 ${
+                    !isYayasan
+                      ? "bg-gray-100 text-gray-600 border-gray-200 cursor-not-allowed"
+                      : "bg-white border-gray-200"
+                  }`}
+                >
+                  {units.length > 0 ? (
+                    units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} ({u.code})
+                      </option>
+                    ))
+                  ) : (
+                    <option value={user.unitId || ""}>
+                      {user.unitName || "Unit Saya"} ({user.unitCode || "UNIT"})
                     </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="SURAT_MASUK">Surat Masuk</option>
-                    <option value="SURAT_KELUAR">Surat Keluar</option>
-                    <option value="APPROVAL">Approval / Pengajuan Persetujuan</option>
-                    <option value="NOTULENSI">Notulensi Rapat</option>
-                    <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
-                    <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
-                    <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
-                    <option value="PROPOSAL">Proposal</option>
-                    <option value="LAINNYA">Lainnya</option>
-                  </>
-                )}
-              </select>
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Tanggal Dokumen / Surat <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Calendar className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="date"
+                    required
+                    value={documentDate}
+                    onChange={(e) => setDocumentDate(e.target.value)}
+                    className="w-full text-xs pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  />
+                </div>
+              </div>
             </div>
 
+            {/* 3. Sub-Kategori / Jenis Dinamis */}
+            {mainCategory === "DOKUMEN" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Sub-Dokumen <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={dokumenSub}
+                    onChange={(e) => setDokumenSub(e.target.value)}
+                    className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  >
+                    {DOKUMEN_SUBCATEGORIES.map((s) => (
+                      <option key={s.code} value={s.code}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Nomor Dokumen <span className="text-gray-400">(Opsional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Auto jika dikosongkan"
+                    value={manualNumber}
+                    onChange={(e) => setManualNumber(e.target.value)}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  />
+                </div>
+              </div>
+            )}
+
+            {mainCategory === "SURAT_MASUK" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Klasifikasi Asal Surat <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={suratMasukSub}
+                    onChange={(e) => setSuratMasukSub(e.target.value)}
+                    className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  >
+                    {SURAT_MASUK_SUBCATEGORIES.map((s) => (
+                      <option key={s.code} value={s.code}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Nomor Surat Pengirim <span className="text-gray-400">(Opsional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: 421.3/112/Disdik/2026"
+                    value={manualNumber}
+                    onChange={(e) => setManualNumber(e.target.value)}
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  />
+                </div>
+              </div>
+            )}
+
+            {mainCategory === "SURAT_KELUAR" && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#005929] mb-1">
+                    Jenis Surat Resmi (Kode 01–19) <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={suratKeluarCode}
+                    onChange={(e) => setSuratKeluarCode(e.target.value)}
+                    className="w-full text-xs px-3 py-2.5 rounded-xl border border-emerald-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30 font-medium"
+                  >
+                    {SURAT_KELUAR_TYPES.map((t) => (
+                      <option key={t.code} value={t.code}>
+                        {t.code} — {t.label} ({t.abbr})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Toggle Mode Penomoran */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                      <Hash className="w-3.5 h-3.5 text-[#005929]" />
+                      Mode Penomoran Surat Keluar
+                    </span>
+                    <div className="inline-flex rounded-lg bg-white border border-gray-200 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setNumberingMode("AUTO")}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                          numberingMode === "AUTO"
+                            ? "bg-[#005929] text-white"
+                            : "text-gray-600 hover:text-gray-900"
+                        }`}
+                      >
+                        Otomatis
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNumberingMode("MANUAL")}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                          numberingMode === "MANUAL"
+                            ? "bg-[#D6AD50] text-white"
+                            : "text-gray-600 hover:text-gray-900"
+                        }`}
+                      >
+                        Input Manual (Arsip Lama)
+                      </button>
+                    </div>
+                  </div>
+
+                  {numberingMode === "AUTO" ? (
+                    <div className="bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] text-gray-500 block">
+                          Preview Nomor Surat Berikutnya (Read-Only):
+                        </span>
+                        <code className="font-mono text-xs font-bold text-[#005929]">
+                          {isLoadingSeq
+                            ? "Menghitung nomor urut..."
+                            : autoPreviewNumber || "Memuat..."}
+                        </code>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
+                        <Sparkles className="w-3 h-3" />
+                        Auto Counter
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="03.020/SPm-THI/IX/2026"
+                        value={manualNumber}
+                        onChange={(e) => setManualNumber(e.target.value)}
+                        className="w-full text-xs font-mono px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#D6AD50]"
+                      />
+                      <label className="flex items-start gap-2 text-[11px] text-gray-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={setAsLastSeq}
+                          onChange={(e) => setSetAsLastSeq(e.target.checked)}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          Jadikan sebagai nomor urut terakhir{" "}
+                          <span className="text-gray-500">
+                            (jika tidak dicentang, counter penomoran otomatis tidak akan berubah)
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {mainCategory === "LAPORAN" && (
+              <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-800 mb-1">
+                      Sub-Kategori Laporan <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={laporanSub}
+                      onChange={(e) => setLaporanSub(e.target.value)}
+                      className="w-full text-xs px-3 py-2.5 rounded-xl border border-amber-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#D6AD50]"
+                    >
+                      {LAPORAN_SUBCATEGORIES.map((s) => (
+                        <option key={s.code} value={s.code}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Nomor Dokumen Laporan <span className="text-gray-400">(Opsional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Opsional / teks bebas"
+                      value={manualNumber}
+                      onChange={(e) => setManualNumber(e.target.value)}
+                      className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                    />
+                  </div>
+                </div>
+
+                {/* Input Periode Laporan Dinamis */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {laporanSub === "BULANAN" && (
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        Bulan Laporan <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={reportMonth}
+                        onChange={(e) => setReportMonth(e.target.value)}
+                        className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white"
+                      >
+                        {BULAN_INDONESIA.map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {laporanSub === "TRIWULAN" && (
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        Triwulan Laporan <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={reportQuarter}
+                        onChange={(e) => setReportQuarter(e.target.value)}
+                        className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white"
+                      >
+                        {TRIWULAN_OPTIONS.map((q) => (
+                          <option key={q} value={q}>
+                            {q}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {laporanSub === "SEMESTER" && (
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        Semester <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={reportSemester}
+                        onChange={(e) => setReportSemester(e.target.value)}
+                        className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white"
+                      >
+                        {SEMESTER_OPTIONS.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className={laporanSub === "TAHUNAN" ? "sm:col-span-2" : ""}>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {laporanSub === "SEMESTER" ? "Tahun Ajaran" : "Tahun"}{" "}
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    {laporanSub === "SEMESTER" ? (
+                      <select
+                        value={reportAcademicYear}
+                        onChange={(e) => setReportAcademicYear(e.target.value)}
+                        className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white"
+                      >
+                        <option value="2025/2026">2025/2026</option>
+                        <option value="2026/2027">2026/2027</option>
+                        <option value="2027/2028">2027/2028</option>
+                        <option value="2028/2029">2028/2029</option>
+                      </select>
+                    ) : (
+                      <select
+                        value={reportYear}
+                        onChange={(e) => setReportYear(e.target.value)}
+                        className="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-200 bg-white"
+                      >
+                        {[2024, 2025, 2026, 2027, 2028, 2029].map((y) => (
+                          <option key={y} value={String(y)}>
+                            {y}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </div>
+
+                <div className="text-[11px] text-amber-900 bg-white/80 px-3 py-1.5 rounded-lg border border-amber-200">
+                  Periode tersimpan:{" "}
+                  <strong className="font-semibold">{computedReportPeriod}</strong>
+                </div>
+              </div>
+            )}
+
+            {/* 4. Perihal / Judul & Deskripsi */}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                Nomor Surat Resmi <span className="text-gray-400">(Opsional)</span>
+                Perihal / Judul Dokumen <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
-                placeholder="Auto jika dikosongkan"
-                value={documentNumber}
-                onChange={(e) => setDocumentNumber(e.target.value)}
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+                placeholder="Contoh: Permohonan Izin Studi Banding Kurikulum"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
               />
             </div>
-          </div>
 
-          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-teal-50/70 border border-teal-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
-              className="mt-0.5"
-            />
-            <div className="text-xs">
-              <span className="font-bold text-teal-900 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-teal-700" />
-                Dokumen Publik (Semua User &amp; Pegawai)
-              </span>
-              <span className="text-[11px] text-teal-700 block mt-0.5">
-                Jika dicentang, dokumen ini dapat dilihat dan diunduh oleh seluruh pengguna termasuk pegawai.
-              </span>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Deskripsi / Ringkasan Isi <span className="text-gray-400">(Opsional)</span>
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Terangkan pokok pembahasan, lampiran, atau catatan arsip..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full text-xs px-3.5 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+              />
             </div>
-          </label>
 
+            {/* 5. Berkas Fisik + Preview Nama File Otomatis */}
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Berkas Fisik (PDF / Dokumen) <span className="text-rose-500">*</span>
+              </label>
+              <div className="border-2 border-dashed border-gray-200 hover:border-[#00834A] rounded-xl p-3.5 text-center cursor-pointer transition-colors bg-gray-50/40">
+                <input
+                  type="file"
+                  id="docFileInput"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      setFile(e.target.files[0]);
+                    }
+                  }}
+                />
+                <label htmlFor="docFileInput" className="cursor-pointer block">
+                  <FileText className="w-7 h-7 text-[#00834A] mx-auto mb-1" />
+                  {file ? (
+                    <div>
+                      <span className="text-xs font-semibold text-[#005929] block">
+                        {file.name}
+                      </span>
+                      <span className="text-[10px] text-gray-400">
+                        {(file.size / 1024 / 1024).toFixed(2)} MB
+                      </span>
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="text-xs font-semibold text-gray-700 block">
+                        Klik untuk memilih file dokumen
+                      </span>
+                      <span className="text-[10px] text-gray-400">
+                        Format disarankan: PDF, DOCX, XLSX (Maks. 25MB)
+                      </span>
+                    </div>
+                  )}
+                </label>
+              </div>
+            </div>
+
+            {/* Auto-rename preview callout */}
+            <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl">
+              <span className="text-[11px] font-semibold text-emerald-900 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                Nama File Otomatis di Google Drive (Karakter &quot;/&quot; disanitasi menjadi &quot;-&quot;):
+              </span>
+              <code className="text-[11px] text-emerald-900 break-all font-mono block mt-1 bg-white/90 px-2 py-1.5 rounded-lg border border-emerald-200">
+                {previewFilename}
+              </code>
+            </div>
+
+            <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-teal-50/70 border border-teal-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isPublic}
+                onChange={(e) => setIsPublic(e.target.checked)}
+                className="mt-0.5"
+              />
+              <div className="text-xs">
+                <span className="font-bold text-teal-900 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-teal-700" />
+                  Dokumen Publik (Dapat diakses seluruh unit &amp; pegawai)
+                </span>
+              </div>
+            </label>
           </div>
 
-          <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-2 shrink-0">
+          <div className="px-4 py-3 sm:px-5 border-t border-gray-100 bg-gray-50/70 flex justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
@@ -290,7 +858,7 @@ export default function UploadDocumentModal({
             <button
               type="submit"
               disabled={isLoading}
-              className="px-5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+              className="px-5 py-2 text-xs font-bold text-white bg-[#005929] hover:bg-[#00834A] rounded-xl transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
             >
               {isLoading ? (
                 <>

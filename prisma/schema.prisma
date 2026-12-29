@@ -106,6 +106,15 @@ model Document {
   title              String
   description        String?
   category           String           // SURAT_MASUK, SURAT_KELUAR, LAPORAN_BULANAN, LAPORAN_KEUANGAN, LAPORAN_KEGIATAN, LAINNYA
+  mainCategory       String?          @map("main_category") // DOKUMEN, SURAT_MASUK, SURAT_KELUAR, LAPORAN
+  subCategory        String?          @map("sub_category") // Sub-dokumen, sub-klasifikasi, kode surat (01-19), atau BULANAN|TRIWULAN|SEMESTER|TAHUNAN
+  letterTypeCode     String?          @map("letter_type_code") // "01".."19" untuk Surat Keluar
+  letterTypeAbbr     String?          @map("letter_type_abbr") // "SK", "SU", "SPm", dst.
+  numberingMode      String?          @map("numbering_mode") // "AUTO" | "MANUAL"
+  sequenceNumber     Int?             @map("sequence_number") // Nomor urut surat keluar
+  reportPeriod       String?          @map("report_period") // e.g. "Bulanan - Desember 2026", "Triwulan IV 2026"
+  documentYear       Int?             @map("document_year") // Tahun dokumen/surat
+  documentDate       DateTime?        @map("document_date") // Tanggal dokumen/surat
   scope              String           @default("YAYASAN") // "YAYASAN" atau "INTERNAL_UNIT" (untuk Staff TU Unit)
   isPublic           Boolean          @default(false) @map("is_public")
   originalFilename   String           @map("original_filename")
@@ -132,6 +141,17 @@ model Document {
   deleteRequests     DocumentDeleteRequest[]
 
   @@map("documents")
+}
+
+model LetterSequenceCounter {
+  id         String   @id @default(uuid())
+  letterCode String   @map("letter_code")
+  year       Int
+  lastSeq    Int      @default(0) @map("last_seq")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([letterCode, year])
+  @@map("letter_sequence_counters")
 }
 
 model DocumentAccess {

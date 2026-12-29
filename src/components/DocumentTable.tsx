@@ -19,8 +19,23 @@ import {
   Globe,
   Trash2,
   AlertTriangle,
+  Lock,
+  RotateCcw,
 } from "lucide-react";
 import { DocumentItem, SessionUser } from "@/types";
+import {
+  BULAN_INDONESIA,
+  DOKUMEN_SUBCATEGORIES,
+  LAPORAN_SUBCATEGORIES,
+  SEMESTER_OPTIONS,
+  SURAT_KELUAR_TYPES,
+  SURAT_MASUK_SUBCATEGORIES,
+  TRIWULAN_OPTIONS,
+  getMainCategoryLabel,
+  getSubCategoryLabel,
+  isYayasanAdminRole,
+  resolveMainCategory,
+} from "@/lib/documentCatalog";
 import AssignAccessModal from "./AssignAccessModal";
 
 interface DocumentTableProps {
@@ -43,16 +58,46 @@ export default function DocumentTable({
   initialStatus = "",
 }: DocumentTableProps) {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedMainCategory, setSelectedMainCategory] = useState(
+    initialDirection === "MASUK"
+      ? "SURAT_MASUK"
+      : initialDirection === "KELUAR"
+      ? "SURAT_KELUAR"
+      : initialCategory === "SURAT_MASUK" || initialCategory === "SURAT_KELUAR"
+      ? initialCategory
+      : initialCategory.startsWith("LAPORAN")
+      ? "LAPORAN"
+      : ""
+  );
+  const [selectedSubCategory, setSelectedSubCategory] = useState("");
+  const [selectedReportPeriod, setSelectedReportPeriod] = useState("");
+  const [selectedNumberingMode, setSelectedNumberingMode] = useState("");
+  const [selectedYear, setSelectedYear] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedDirection, setSelectedDirection] = useState(initialDirection);
   const [selectedStatus, setSelectedStatus] = useState(initialStatus);
 
   useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 220);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     setSelectedCategory(initialCategory);
+    if (initialCategory === "SURAT_MASUK" || initialCategory === "SURAT_KELUAR") {
+      setSelectedMainCategory(initialCategory);
+    } else if (initialCategory.startsWith("LAPORAN")) {
+      setSelectedMainCategory("LAPORAN");
+    }
   }, [initialCategory]);
 
   useEffect(() => {
     setSelectedDirection(initialDirection);
+    if (initialDirection === "MASUK") setSelectedMainCategory("SURAT_MASUK");
+    else if (initialDirection === "KELUAR") setSelectedMainCategory("SURAT_KELUAR");
   }, [initialDirection]);
 
   useEffect(() => {
@@ -76,8 +121,14 @@ export default function DocumentTable({
   // Modal Detail Riwayat & Komentar Approval
   const [commentDetailDoc, setCommentDetailDoc] = useState<DocumentItem | null>(null);
 
-  // Modal Ubah Tipe Dokumen (Superadmin)
+  // Modal Edit Metadata & Tipe Dokumen
   const [editingTypeDoc, setEditingTypeDoc] = useState<DocumentItem | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDocNumber, setEditDocNumber] = useState("");
+  const [editUnitId, setEditUnitId] = useState("");
+  const [editMainCategory, setEditMainCategory] = useState("DOKUMEN");
+  const [editSubCategory, setEditSubCategory] = useState("");
+  const [editReportPeriod, setEditReportPeriod] = useState("");
   const [newDocCategory, setNewDocCategory] = useState("");
   const [newDocScope, setNewDocScope] = useState("YAYASAN");
   const [newDocIsPublic, setNewDocIsPublic] = useState(false);
@@ -113,39 +164,130 @@ export default function DocumentTable({
 
   const isSuperadmin = user.role === "SUPERADMIN";
   const isYayasan = user.role === "YAYASAN";
+  const hasAllUnitAccess = isYayasanAdminRole(user.role);
   const isKepala = user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG";
 
   const bidangOptions = orgUnits.filter((u) => u.category === "BIDANG" || u.category === "SATGAS");
-  const unitOptions = orgUnits.filter((u) => u.category === "UNIT");
+  const unitOptions = orgUnits;
 
-  // Filter & Sort Dokumen Client-Side
+  const subCategoryFilterOptions = (() => {
+    if (selectedMainCategory === "DOKUMEN") {
+      return DOKUMEN_SUBCATEGORIES.map((s) => ({ code: s.code, label: s.label }));
+    }
+    if (selectedMainCategory === "SURAT_MASUK") {
+      return SURAT_MASUK_SUBCATEGORIES.map((s) => ({ code: s.code, label: s.label }));
+    }
+    if (selectedMainCategory === "SURAT_KELUAR") {
+      return SURAT_KELUAR_TYPES.map((s) => ({
+        code: s.code,
+        label: `${s.code} - ${s.label} (${s.abbr})`,
+      }));
+    }
+    if (selectedMainCategory === "LAPORAN") {
+      return LAPORAN_SUBCATEGORIES.map((s) => ({ code: s.code, label: s.label }));
+    }
+    return [];
+  })();
+
+  const resetAllFilters = () => {
+    setSearch("");
+    setDebouncedSearch("");
+    setSelectedMainCategory("");
+    setSelectedSubCategory("");
+    setSelectedReportPeriod("");
+    setSelectedNumberingMode("");
+    setSelectedYear("");
+    setDateFrom("");
+    setDateTo("");
+    setSelectedCategory("");
+    setSelectedBidang("");
+    setSelectedUnit("");
+    setSelectedStatus("");
+  };
+
+  // Filter & Sort Dokumen Real-time (Debounced Search + Kombinasi Filter Hierarkis)
   const filtered = documents
     .filter((doc) => {
+      // Pastikan User Unit tetap terisolasi ke unit miliknya di UI juga
+      if (!hasAllUnitAccess && doc.unitId !== user.unitId) {
+        return false;
+      }
+
+      const q = debouncedSearch.toLowerCase();
       const matchSearch =
-        search === "" ||
-        doc.title.toLowerCase().includes(search.toLowerCase()) ||
-        (doc.description || "").toLowerCase().includes(search.toLowerCase()) ||
-        doc.documentNumber.toLowerCase().includes(search.toLowerCase()) ||
-        doc.storedFilename.toLowerCase().includes(search.toLowerCase()) ||
-        doc.unit?.name.toLowerCase().includes(search.toLowerCase());
+        q === "" ||
+        doc.title.toLowerCase().includes(q) ||
+        (doc.description || "").toLowerCase().includes(q) ||
+        doc.documentNumber.toLowerCase().includes(q) ||
+        (doc.reportPeriod || "").toLowerCase().includes(q) ||
+        doc.storedFilename.toLowerCase().includes(q) ||
+        doc.originalFilename.toLowerCase().includes(q) ||
+        (doc.unit?.name || "").toLowerCase().includes(q);
+
+      const resolvedMain = resolveMainCategory(doc);
+      const matchMainCategory =
+        selectedMainCategory === "" || resolvedMain === selectedMainCategory;
+
+      const matchSubCategory =
+        selectedSubCategory === "" ||
+        doc.subCategory === selectedSubCategory ||
+        doc.letterTypeCode === selectedSubCategory;
+
+      const matchReportPeriod =
+        selectedReportPeriod === "" ||
+        (doc.reportPeriod || "")
+          .toLowerCase()
+          .includes(selectedReportPeriod.toLowerCase());
+
+      const matchNumberingMode =
+        selectedNumberingMode === "" ||
+        doc.numberingMode === selectedNumberingMode;
+
+      const docDateValue = doc.documentDate
+        ? new Date(doc.documentDate)
+        : new Date(doc.createdAt);
+      const effectiveYear =
+        doc.documentYear || docDateValue.getFullYear();
+
+      const matchYear =
+        selectedYear === "" || String(effectiveYear) === selectedYear;
+
+      const matchDateFrom =
+        dateFrom === "" ||
+        docDateValue.getTime() >= new Date(`${dateFrom}T00:00:00`).getTime();
+
+      const matchDateTo =
+        dateTo === "" ||
+        docDateValue.getTime() <= new Date(`${dateTo}T23:59:59`).getTime();
 
       const matchCategory =
-        selectedCategory === "" || doc.category === selectedCategory;
+        selectedCategory === "" ||
+        doc.category === selectedCategory ||
+        resolvedMain === selectedCategory;
 
       const matchDirection = (() => {
         if (!selectedDirection) return true;
         const foundType = docTypes.find((dt) => dt.code === doc.category);
         if (foundType?.direction) {
-          return foundType.direction === selectedDirection || foundType.direction === "BOTH";
+          return (
+            foundType.direction === selectedDirection ||
+            foundType.direction === "BOTH"
+          );
         }
         if (selectedDirection === "MASUK") {
           return (
+            resolvedMain === "SURAT_MASUK" ||
             doc.category === "SURAT_MASUK" ||
             doc.category.startsWith("LAPORAN_")
           );
         }
         if (selectedDirection === "KELUAR") {
-          return doc.category === "SURAT_KELUAR" || doc.category === "PROPOSAL" || doc.category === "APPROVAL";
+          return (
+            resolvedMain === "SURAT_KELUAR" ||
+            doc.category === "SURAT_KELUAR" ||
+            doc.category === "PROPOSAL" ||
+            doc.category === "APPROVAL"
+          );
         }
         return true;
       })();
@@ -153,17 +295,35 @@ export default function DocumentTable({
       const matchStatus = selectedStatus === "" || doc.status === selectedStatus;
 
       const matchBidang =
+        !hasAllUnitAccess ||
         selectedBidang === "" ||
         doc.unitId === selectedBidang ||
         doc.unit?.parentId === selectedBidang;
 
-      const matchUnit = selectedUnit === "" || doc.unitId === selectedUnit;
+      const matchUnit =
+        !hasAllUnitAccess ||
+        selectedUnit === "" ||
+        doc.unitId === selectedUnit;
 
-      return matchSearch && matchCategory && matchDirection && matchStatus && matchBidang && matchUnit;
+      return (
+        matchSearch &&
+        matchMainCategory &&
+        matchSubCategory &&
+        matchReportPeriod &&
+        matchNumberingMode &&
+        matchYear &&
+        matchDateFrom &&
+        matchDateTo &&
+        matchCategory &&
+        matchDirection &&
+        matchStatus &&
+        matchBidang &&
+        matchUnit
+      );
     })
     .sort((a, b) => {
-      const timeA = new Date(a.createdAt).getTime();
-      const timeB = new Date(b.createdAt).getTime();
+      const timeA = new Date(a.documentDate || a.createdAt).getTime();
+      const timeB = new Date(b.documentDate || b.createdAt).getTime();
       return sortOrder === "oldest" ? timeA - timeB : timeB - timeA;
     });
 
@@ -246,9 +406,15 @@ export default function DocumentTable({
     }
   };
 
-  // Handler: Buka Modal Ubah Tipe Dokumen (Superadmin)
+  // Handler: Buka Modal Edit Metadata / Tipe Dokumen
   const openEditTypeModal = (doc: DocumentItem) => {
     setEditingTypeDoc(doc);
+    setEditTitle(doc.title);
+    setEditDocNumber(doc.documentNumber);
+    setEditUnitId(doc.unitId);
+    setEditMainCategory(resolveMainCategory(doc));
+    setEditSubCategory(doc.subCategory || "");
+    setEditReportPeriod(doc.reportPeriod || "");
     setNewDocCategory(doc.category);
     setNewDocScope(doc.scope || "YAYASAN");
     setNewDocIsPublic(Boolean(doc.isPublic));
@@ -264,6 +430,12 @@ export default function DocumentTable({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          title: editTitle,
+          documentNumber: editDocNumber,
+          unitId: hasAllUnitAccess ? editUnitId : undefined,
+          mainCategory: editMainCategory,
+          subCategory: editSubCategory,
+          reportPeriod: editReportPeriod,
           category: newDocCategory,
           scope: newDocScope,
           isPublic: newDocIsPublic,
@@ -272,13 +444,13 @@ export default function DocumentTable({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Gagal mengubah tipe dokumen.");
+        alert(data.message || "Gagal memperbarui dokumen.");
       } else {
         setEditingTypeDoc(null);
         onRefresh();
       }
     } catch {
-      alert("Terjadi kesalahan saat mengubah tipe dokumen.");
+      alert("Terjadi kesalahan saat memperbarui dokumen.");
     } finally {
       setActionLoadingId(null);
     }
@@ -364,75 +536,157 @@ export default function DocumentTable({
   return (
     <div className="space-y-4">
       {/* Bar Pencarian, Filter & Sort */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col gap-3">
-        <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full md:w-80">
+      <div className="bg-white/95 backdrop-blur-sm p-3.5 sm:p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3">
+        <div className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
+          {/* Pencarian Real-time / Debounced */}
+          <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Cari nomor surat, judul, atau unit..."
+              placeholder="Cari nomor dokumen, perihal, periode, atau nama file..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-            <Filter className="w-4 h-4 text-gray-400 hidden sm:block" />
-            <select
-              value={selectedBidang}
-              onChange={(e) => setSelectedBidang(e.target.value)}
-              className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-            >
-              <option value="">Semua Bidang</option>
-              {bidangOptions.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+          {/* Filter Kategori Induk + Sub-Kategori + Unit */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Filter className="w-3.5 h-3.5 text-[#005929] hidden sm:block" />
 
-            <select
-              value={selectedUnit}
-              onChange={(e) => setSelectedUnit(e.target.value)}
-              className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
-            >
-              <option value="">Semua Unit</option>
-              {unitOptions.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
+            {/* Filter Unit (khusus User Yayasan; terkunci untuk User Unit) */}
+            {hasAllUnitAccess ? (
+              <select
+                value={selectedUnit}
+                onChange={(e) => setSelectedUnit(e.target.value)}
+                className="text-xs px-2.5 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30 bg-white font-medium"
+              >
+                <option value="">Semua Unit ({unitOptions.length})</option>
+                {unitOptions.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-emerald-50 text-[#005929] border border-emerald-200">
+                <Lock className="w-3 h-3" />
+                Unit: {user.unitName}
+              </span>
+            )}
 
+            {/* Filter Kategori Induk */}
             <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+              value={selectedMainCategory}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedMainCategory(val);
+                setSelectedSubCategory("");
+                setSelectedReportPeriod("");
+                if (val !== "SURAT_KELUAR") setSelectedNumberingMode("");
+                setSelectedDirection("");
+                setSelectedCategory("");
+              }}
+              className="text-xs px-2.5 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30 bg-white font-semibold text-gray-800"
             >
               <option value="">Semua Kategori</option>
-              {docTypes.length > 0 ? (
-                docTypes.map((dt) => (
-                  <option key={dt.code} value={dt.code}>
-                    {dt.name}
-                  </option>
-                ))
-              ) : (
-                <>
-                  <option value="SURAT_MASUK">Surat Masuk</option>
-                  <option value="SURAT_KELUAR">Surat Keluar</option>
-                  <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
-                  <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
-                  <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
-                  <option value="PROPOSAL">Proposal</option>
-                </>
-              )}
+              <option value="DOKUMEN">Dokumen (Non-Surat)</option>
+              <option value="SURAT_MASUK">Surat Masuk</option>
+              <option value="SURAT_KELUAR">Surat Keluar</option>
+              <option value="LAPORAN">Laporan</option>
             </select>
+
+            {/* Filter Sub-Kategori / Jenis Dinamis */}
+            {subCategoryFilterOptions.length > 0 && (
+              <select
+                value={selectedSubCategory}
+                onChange={(e) => setSelectedSubCategory(e.target.value)}
+                className="text-xs px-2.5 py-2 rounded-xl border border-emerald-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30 bg-emerald-50/40 max-w-[220px]"
+              >
+                <option value="">
+                  {selectedMainCategory === "SURAT_KELUAR"
+                    ? "Semua Jenis Surat (01–19)"
+                    : selectedMainCategory === "LAPORAN"
+                    ? "Semua Sub-Laporan"
+                    : "Semua Sub-Kategori"}
+                </option>
+                {subCategoryFilterOptions.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Filter Periode (Muncul saat Kategori = Laporan) */}
+            {selectedMainCategory === "LAPORAN" && (
+              <select
+                value={selectedReportPeriod}
+                onChange={(e) => setSelectedReportPeriod(e.target.value)}
+                className="text-xs px-2.5 py-2 rounded-xl border border-amber-200 focus:outline-none focus:ring-2 focus:ring-[#D6AD50] bg-amber-50/50"
+              >
+                <option value="">Semua Periode</option>
+                <optgroup label="Bulan">
+                  {BULAN_INDONESIA.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Triwulan">
+                  {TRIWULAN_OPTIONS.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Semester">
+                  {SEMESTER_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            )}
+
+            {/* Filter Mode Nomor (Muncul saat Kategori = Surat Keluar) */}
+            {selectedMainCategory === "SURAT_KELUAR" && (
+              <select
+                value={selectedNumberingMode}
+                onChange={(e) => setSelectedNumberingMode(e.target.value)}
+                className="text-xs px-2.5 py-2 rounded-xl border border-gray-200 bg-white"
+              >
+                <option value="">Semua Mode Nomor</option>
+                <option value="AUTO">Otomatis</option>
+                <option value="MANUAL">Input Manual</option>
+              </select>
+            )}
+          </div>
+        </div>
+
+        {/* Baris Filter Sekunder: Bidang, Status, Tahun, Rentang Tanggal & Sort */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-2">
+            {hasAllUnitAccess && (
+              <select
+                value={selectedBidang}
+                onChange={(e) => setSelectedBidang(e.target.value)}
+                className="text-xs px-2.5 py-1.5 rounded-xl border border-gray-200 bg-white"
+              >
+                <option value="">Semua Bidang</option>
+                {bidangOptions.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="text-xs px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
+              className="text-xs px-2.5 py-1.5 rounded-xl border border-gray-200 bg-white"
             >
               <option value="">Semua Status</option>
               <option value="SUBMITTED">Menunggu Persetujuan</option>
@@ -441,6 +695,64 @@ export default function DocumentTable({
               <option value="REJECTED">Ditolak</option>
             </select>
 
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
+              className="text-xs px-2.5 py-1.5 rounded-xl border border-gray-200 bg-white"
+            >
+              <option value="">Semua Tahun</option>
+              {[2024, 2025, 2026, 2027, 2028, 2029].map((y) => (
+                <option key={y} value={String(y)}>
+                  Tahun {y}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-1 text-[11px] text-gray-500">
+              <span className="hidden sm:inline">Tgl:</span>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                title="Tanggal Mulai"
+                className="text-xs px-2 py-1.5 rounded-xl border border-gray-200 bg-white"
+              />
+              <span>–</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                title="Tanggal Akhir"
+                className="text-xs px-2 py-1.5 rounded-xl border border-gray-200 bg-white"
+              />
+            </div>
+
+            {(search ||
+              selectedMainCategory ||
+              selectedSubCategory ||
+              selectedReportPeriod ||
+              selectedNumberingMode ||
+              selectedYear ||
+              dateFrom ||
+              dateTo ||
+              selectedBidang ||
+              selectedUnit ||
+              selectedStatus) && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-600 hover:text-rose-700 px-2 py-1.5 rounded-lg hover:bg-rose-50 transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-gray-500">
+              Menampilkan <strong>{filtered.length}</strong> arsip
+            </span>
             <div className="flex items-center gap-1 border border-gray-200 rounded-xl px-2.5 py-1.5 bg-gray-50">
               <ArrowUpDown className="w-3.5 h-3.5 text-gray-500" />
               <select
@@ -531,12 +843,23 @@ export default function DocumentTable({
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[10px] text-gray-400">
                               <span>
                                 Oleh: {doc.uploader?.name || "Sistem"} &bull;{" "}
-                                {new Date(doc.createdAt).toLocaleDateString("id-ID", {
+                                {new Date(doc.documentDate || doc.createdAt).toLocaleDateString("id-ID", {
                                   day: "numeric",
                                   month: "short",
                                   year: "numeric",
                                 })}
                               </span>
+                              {doc.numberingMode && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded font-semibold ${
+                                    doc.numberingMode === "MANUAL"
+                                      ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                      : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  }`}
+                                >
+                                  {doc.numberingMode === "MANUAL" ? "Manual" : "Otomatis"}
+                                </span>
+                              )}
                               <span>&bull;</span>
                               <a
                                 href={doc.gdriveWebViewLink}
@@ -555,16 +878,33 @@ export default function DocumentTable({
                       </td>
 
                       {/* Unit & Kategori */}
-                      <td className="px-3 py-3 max-w-[160px]">
+                      <td className="px-3 py-3 max-w-[190px]">
                         <span className="font-medium text-gray-800 block leading-snug">
                           {doc.unit?.name || "-"}
                         </span>
                         <span className="text-[10px] text-gray-400 block font-mono mb-1">
                           {doc.unit?.code}
                         </span>
-                        <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
-                          {doc.category.replace(/_/g, " ")}
-                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
+                            {doc.mainCategory
+                              ? getMainCategoryLabel(doc.mainCategory)
+                              : doc.category.replace(/_/g, " ")}
+                          </span>
+                          {doc.subCategory && (
+                            <span className="inline-block text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-[#005929] border border-emerald-200 truncate max-w-[175px]">
+                              {getSubCategoryLabel(
+                                resolveMainCategory(doc),
+                                doc.subCategory
+                              )}
+                            </span>
+                          )}
+                          {doc.reportPeriod && (
+                            <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              {doc.reportPeriod}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Status Yayasan & Penerimaan Unit */}
@@ -669,7 +1009,18 @@ export default function DocumentTable({
                             <Download className="w-4 h-4" />
                           </a>
 
-                          {/* Superadmin: Assign Akses, Ubah Tipe, & Hapus Dokumen */}
+                          {/* Edit Metadata & Tipe Dokumen (Yayasan/Superadmin untuk semua unit; User Unit untuk unit sendiri) */}
+                          {(hasAllUnitAccess || doc.unitId === user.unitId) && (
+                            <button
+                              onClick={() => openEditTypeModal(doc)}
+                              className="p-1.5 text-gray-600 hover:text-[#005929] hover:bg-emerald-50 rounded-lg transition-colors"
+                              title="Edit Metadata & Kategori Dokumen"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                          )}
+
+                          {/* Superadmin: Assign Akses & Hapus Dokumen */}
                           {isSuperadmin && (
                             <>
                               {(() => {
@@ -690,13 +1041,6 @@ export default function DocumentTable({
                                   </button>
                                 );
                               })()}
-                              <button
-                                onClick={() => openEditTypeModal(doc)}
-                                className="p-1.5 text-gray-600 hover:text-[#005929] hover:bg-emerald-50 rounded-lg transition-colors"
-                                title="Ubah Tipe / Kategori Dokumen"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
                               <button
                                 onClick={() => setAssigningDoc(doc)}
                                 className="p-1.5 text-gray-600 hover:text-sky-700 hover:bg-sky-50 rounded-lg transition-colors"
@@ -1025,14 +1369,14 @@ export default function DocumentTable({
         </div>
       )}
 
-      {/* Modal Ubah Tipe Dokumen (Superadmin) */}
+      {/* Modal Edit Metadata & Tipe Dokumen */}
       {editingTypeDoc && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-md w-full overflow-hidden">
-            <div className="px-5 py-4 bg-[#005929] text-white flex items-center justify-between">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-lg w-full overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="px-5 py-4 bg-[#005929] text-white flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-[#D6AD50]" />
-                Ubah Tipe Dokumen
+                Edit Metadata &amp; Kategori Arsip
               </h3>
               <button
                 onClick={() => setEditingTypeDoc(null)}
@@ -1041,17 +1385,130 @@ export default function DocumentTable({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={submitEditDocumentType} className="p-5 space-y-4 text-xs">
-              <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                <p className="font-mono text-[10px] text-emerald-700 font-semibold">
-                  {editingTypeDoc.documentNumber}
-                </p>
-                <p className="font-semibold text-gray-900 mt-0.5">{editingTypeDoc.title}</p>
+            <form onSubmit={submitEditDocumentType} className="p-5 space-y-3.5 text-xs overflow-y-auto">
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Perihal / Judul Dokumen
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Nomor Dokumen
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editDocNumber}
+                    onChange={(e) => setEditDocNumber(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 font-mono focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Unit Kerja
+                  </label>
+                  <select
+                    value={editUnitId}
+                    disabled={!hasAllUnitAccess}
+                    onChange={(e) => setEditUnitId(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border border-gray-200 ${
+                      !hasAllUnitAccess ? "bg-gray-100 cursor-not-allowed" : "bg-white"
+                    }`}
+                  >
+                    {unitOptions.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Kategori Induk
+                  </label>
+                  <select
+                    value={editMainCategory}
+                    onChange={(e) => {
+                      setEditMainCategory(e.target.value);
+                      setEditSubCategory("");
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  >
+                    <option value="DOKUMEN">Dokumen (Non-Surat)</option>
+                    <option value="SURAT_MASUK">Surat Masuk</option>
+                    <option value="SURAT_KELUAR">Surat Keluar</option>
+                    <option value="LAPORAN">Laporan</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Sub-Kategori / Jenis
+                  </label>
+                  <select
+                    value={editSubCategory}
+                    onChange={(e) => setEditSubCategory(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  >
+                    <option value="">-- Pilih Sub-Kategori --</option>
+                    {editMainCategory === "DOKUMEN" &&
+                      DOKUMEN_SUBCATEGORIES.map((s) => (
+                        <option key={s.code} value={s.code}>
+                          {s.label}
+                        </option>
+                      ))}
+                    {editMainCategory === "SURAT_MASUK" &&
+                      SURAT_MASUK_SUBCATEGORIES.map((s) => (
+                        <option key={s.code} value={s.code}>
+                          {s.label}
+                        </option>
+                      ))}
+                    {editMainCategory === "SURAT_KELUAR" &&
+                      SURAT_KELUAR_TYPES.map((s) => (
+                        <option key={s.code} value={s.code}>
+                          {s.code} — {s.label} ({s.abbr})
+                        </option>
+                      ))}
+                    {editMainCategory === "LAPORAN" &&
+                      LAPORAN_SUBCATEGORIES.map((s) => (
+                        <option key={s.code} value={s.code}>
+                          {s.label}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              {editMainCategory === "LAPORAN" && (
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    Periode Laporan
+                  </label>
+                  <input
+                    type="text"
+                    value={editReportPeriod}
+                    onChange={(e) => setEditReportPeriod(e.target.value)}
+                    placeholder="Contoh: Triwulan IV 2026"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#005929]/30"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block font-semibold text-gray-700 mb-1.5">
-                  Tipe / Kategori Dokumen
+                <label className="block font-semibold text-gray-700 mb-1">
+                  Tipe / Klasifikasi Tambahan
                 </label>
                 <select
                   value={newDocCategory}
@@ -1066,12 +1523,13 @@ export default function DocumentTable({
                     ))
                   ) : (
                     <>
+                      <option value="DOKUMEN">Dokumen</option>
                       <option value="SURAT_MASUK">Surat Masuk</option>
                       <option value="SURAT_KELUAR">Surat Keluar</option>
                       <option value="LAPORAN_BULANAN">Laporan Bulanan</option>
-                      <option value="LAPORAN_KEUANGAN">Laporan Keuangan</option>
-                      <option value="LAPORAN_KEGIATAN">Laporan Kegiatan</option>
-                      <option value="PROPOSAL">Proposal</option>
+                      <option value="LAPORAN_TRIWULAN">Laporan Triwulan</option>
+                      <option value="LAPORAN_SEMESTER">Laporan Semester</option>
+                      <option value="LAPORAN_TAHUNAN">Laporan Tahunan</option>
                       <option value="LAINNYA">Lainnya</option>
                     </>
                   )}
