@@ -105,6 +105,10 @@ export async function GET() {
         subRole: true,
         isEmailVerified: true,
         isActive: true,
+        failedLoginAttempts: true,
+        lockedUntil: true,
+        blockReason: true,
+        blockedAt: true,
         source: true,
         syncedAt: true,
         createdAt: true,
@@ -288,9 +292,26 @@ export async function PATCH(req: Request) {
       isActive,
       isEmailVerified,
       password,
+      blockReason,
+      unlock,
     } = await req.json();
     if (!id) {
       return NextResponse.json({ message: "ID pengguna wajib diisi." }, { status: 400 });
+    }
+
+    if (id === currentUser.id && isActive === false) {
+      return NextResponse.json(
+        { message: "Tidak dapat memblokir akun Anda sendiri yang sedang aktif." },
+        { status: 400 }
+      );
+    }
+
+    const existingUser = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, isActive: true },
+    });
+    if (!existingUser) {
+      return NextResponse.json({ message: "Pengguna tidak ditemukan." }, { status: 404 });
     }
 
     const updateData: any = {};
@@ -320,7 +341,33 @@ export async function PATCH(req: Request) {
     });
     if (resolvedUnitId !== undefined) updateData.unitId = resolvedUnitId;
     if (resolvedSubRole !== undefined) updateData.subRole = resolvedSubRole;
-    if (typeof isActive === "boolean") updateData.isActive = isActive;
+
+    if (typeof isActive === "boolean") {
+      updateData.isActive = isActive;
+      if (isActive === false) {
+        // Auto-cleanup keamanan saat akun diblokir: putuskan Google OAuth, hapus token reset, & paksa ganti sandi saat dibuka lagi
+        updateData.googleId = null;
+        updateData.resetToken = null;
+        updateData.resetTokenExpires = null;
+        updateData.mustChangePassword = true;
+        updateData.blockedAt = new Date();
+        updateData.blockReason =
+          typeof blockReason === "string" && blockReason.trim()
+            ? blockReason.trim().slice(0, 250)
+            : "Diblokir oleh Superadmin";
+      } else {
+        updateData.blockedAt = null;
+        updateData.blockReason = null;
+        updateData.failedLoginAttempts = 0;
+        updateData.lockedUntil = null;
+      }
+    }
+
+    if (unlock === true) {
+      updateData.failedLoginAttempts = 0;
+      updateData.lockedUntil = null;
+    }
+
     if (typeof isEmailVerified === "boolean") updateData.isEmailVerified = isEmailVerified;
     if (typeof password === "string" && password.trim().length > 0) {
       if (password.trim().length < 8) {
@@ -338,23 +385,46 @@ export async function PATCH(req: Request) {
       include: { role: true, unit: true },
     });
 
+    let auditAction = "UPDATE_USER_ROLE";
+    let auditDetail = `Superadmin memperbarui data/role ${updated.email} menjadi ${updated.role.name}`;
+    if (isActive === false && existingUser.isActive !== false) {
+      auditAction = "BLOCK_USER";
+      auditDetail = `Superadmin memblokir akun ${updated.email} (Google OAuth & token reset dicabut). Alasan: ${
+        updateData.blockReason || "-"
+      }`;
+    } else if (isActive === true && existingUser.isActive === false) {
+      auditAction = "UNBLOCK_USER";
+      auditDetail = `Superadmin membuka kembali blokir akun ${updated.email}.`;
+    } else if (unlock === true) {
+      auditAction = "UNLOCK_USER";
+      auditDetail = `Superadmin membuka kunci sementara akun ${updated.email}.`;
+    }
+
     await prisma.auditLog.create({
       data: {
         userId: currentUser.id,
-        action: "UPDATE_USER_ROLE",
+        action: auditAction,
         entityType: "USER",
         entityId: updated.id,
-        details: `Superadmin memperbarui data/role ${updated.email} menjadi ${updated.role.name}`,
+        details: auditDetail,
       },
     });
 
     return NextResponse.json({
-      message: "Data dan hak akses pengguna berhasil diperbarui.",
+      message:
+        auditAction === "BLOCK_USER"
+          ? `Akun ${updated.name} berhasil diblokir dan seluruh sesi aktifnya dicabut.`
+          : auditAction === "UNBLOCK_USER"
+          ? `Akun ${updated.name} berhasil diaktifkan kembali.`
+          : auditAction === "UNLOCK_USER"
+          ? `Kunci sementara untuk akun ${updated.name} berhasil dibuka.`
+          : "Data dan hak akses pengguna berhasil diperbarui.",
       user: updated,
     });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("Error PATCH /api/users:", error);
     return NextResponse.json(
-      { message: "Gagal memperbarui data pengguna.", error: error.message },
+      { message: "Gagal memperbarui data pengguna." },
       { status: 500 }
     );
   }

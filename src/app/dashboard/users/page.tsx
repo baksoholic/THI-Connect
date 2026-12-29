@@ -13,6 +13,9 @@ import {
   Edit3,
   Search,
   X,
+  Ban,
+  ShieldCheck,
+  Unlock,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 
@@ -25,6 +28,10 @@ interface UserRecord {
   subRole?: string | null;
   isEmailVerified: boolean;
   isActive: boolean;
+  failedLoginAttempts?: number;
+  lockedUntil?: string | null;
+  blockReason?: string | null;
+  blockedAt?: string | null;
   source: string;
   role: { id: string; name: string };
   unit?: { id: string; code: string; name: string; category?: string } | null;
@@ -136,6 +143,11 @@ export default function UserManagementPage() {
   const [editPassword, setEditPassword] = useState("");
   const [editLoading, setEditLoading] = useState(false);
 
+  // Quick Block Modal states
+  const [blockingTarget, setBlockingTarget] = useState<UserRecord | null>(null);
+  const [blockReasonInput, setBlockReasonInput] = useState("");
+  const [blockLoading, setBlockLoading] = useState(false);
+
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
@@ -232,6 +244,10 @@ export default function UserManagementPage() {
   const handleUpdateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
+    if (editPassword.trim().length > 0 && editPassword.trim().length < 8) {
+      alert("Kata sandi baru minimal 8 karakter.");
+      return;
+    }
     setEditLoading(true);
     try {
       const res = await fetch("/api/users", {
@@ -245,7 +261,7 @@ export default function UserManagementPage() {
           userCategory: editUserCategory || undefined,
           subCategory: editSubCategory || undefined,
           isActive: editIsActive,
-          ...(editPassword.trim().length >= 6 ? { password: editPassword.trim() } : {}),
+          ...(editPassword.trim().length >= 8 ? { password: editPassword.trim() } : {}),
         }),
       });
       const data = await res.json();
@@ -258,6 +274,52 @@ export default function UserManagementPage() {
       alert("Terjadi kesalahan saat memperbarui pengguna.");
     } finally {
       setEditLoading(false);
+    }
+  };
+
+  const handleConfirmBlockToggle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!blockingTarget) return;
+    setBlockLoading(true);
+    try {
+      const nextActive = !blockingTarget.isActive;
+      const res = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: blockingTarget.id,
+          isActive: nextActive,
+          blockReason: nextActive ? null : blockReasonInput.trim() || "Diblokir karena aktivitas mencurigakan / email diretas",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "Gagal memperbarui status blokir akun.");
+      } else {
+        setBlockingTarget(null);
+        setBlockReasonInput("");
+        fetchUsers();
+      }
+    } catch {
+      alert("Terjadi kesalahan jaringan.");
+    } finally {
+      setBlockLoading(false);
+    }
+  };
+
+  const handleUnlockTempLock = async (u: UserRecord) => {
+    if (!confirm(`Buka kunci sementara untuk akun "${u.name}" (${u.email})?`)) return;
+    try {
+      const res = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: u.id, unlock: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) alert(data.message || "Gagal membuka kunci sementara.");
+      else fetchUsers();
+    } catch {
+      alert("Terjadi kesalahan.");
     }
   };
 
@@ -550,14 +612,27 @@ export default function UserManagementPage() {
                           </span>
                         )}
                         {!u.isActive && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
-                            Non-Aktif
+                          <span
+                            title={u.blockReason || "Akun diblokir / dinonaktifkan"}
+                            className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200"
+                          >
+                            Diblokir / Non-Aktif
+                          </span>
+                        )}
+                        {u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now() && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                            Terkunci Sementara ({u.failedLoginAttempts || 5}x gagal)
                           </span>
                         )}
                       </div>
                       <p className="text-[11px] text-gray-500 break-all">
                         {u.email}
                       </p>
+                      {!u.isActive && u.blockReason && (
+                        <p className="text-[10px] text-rose-600 mt-0.5">
+                          Alasan: {u.blockReason}
+                        </p>
+                      )}
                       {(u.nip || u.position) && (
                         <p className="text-[10px] text-gray-400 truncate">
                           {u.nip ? `NIP: ${u.nip}` : ""}
@@ -627,7 +702,17 @@ export default function UserManagementPage() {
                     </td>
 
                     <td className="px-3 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        {u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now() && (
+                          <button
+                            onClick={() => handleUnlockTempLock(u)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors"
+                            title="Buka Kunci Sementara"
+                          >
+                            <Unlock className="w-3.5 h-3.5" />
+                            <span>Buka Kunci</span>
+                          </button>
+                        )}
                         <button
                           onClick={() => openEditUser(u)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors"
@@ -636,6 +721,34 @@ export default function UserManagementPage() {
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>Edit</span>
                         </button>
+                        {u.id !== user.id && (
+                          <button
+                            onClick={() => {
+                              setBlockingTarget(u);
+                              setBlockReasonInput(
+                                u.isActive ? "Email / akun dicurigai diretas" : ""
+                              );
+                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border transition-colors ${
+                              u.isActive
+                                ? "text-amber-800 bg-amber-50 hover:bg-amber-100 border-amber-200"
+                                : "text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200"
+                            }`}
+                            title={u.isActive ? "Blokir Akun Segera" : "Aktifkan Kembali Akun"}
+                          >
+                            {u.isActive ? (
+                              <>
+                                <Ban className="w-3.5 h-3.5" />
+                                <span>Blokir</span>
+                              </>
+                            ) : (
+                              <>
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <span>Aktifkan</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                         {u.id !== user.id && (
                           <button
                             onClick={() => handleDeleteUser(u.id, u.name)}
@@ -773,7 +886,7 @@ export default function UserManagementPage() {
 
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">
-                  Reset Kata Sandi (Opsional)
+                  Reset Kata Sandi (Opsional, minimal 8 karakter)
                 </label>
                 <input
                   type="password"
@@ -807,6 +920,100 @@ export default function UserManagementPage() {
                   className="px-5 py-2 font-bold text-white bg-[#005929] hover:bg-[#00834A] rounded-xl disabled:opacity-50"
                 >
                   {editLoading ? "Menyimpan..." : "Simpan Perubahan"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Modal Blokir / Aktifkan Akun Cepat */}
+      {blockingTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-gray-100">
+            <div
+              className={`px-6 py-4 text-white flex items-center justify-between ${
+                blockingTarget.isActive ? "bg-rose-700" : "bg-[#005929]"
+              }`}
+            >
+              <div>
+                <h3 className="text-sm font-bold flex items-center gap-2">
+                  {blockingTarget.isActive ? (
+                    <>
+                      <Ban className="w-4 h-4" />
+                      Blokir Akun Pengguna Segera
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-4 h-4" />
+                      Aktifkan Kembali Akun
+                    </>
+                  )}
+                </h3>
+                <p className="text-[11px] text-white/85">
+                  {blockingTarget.name} ({blockingTarget.email})
+                </p>
+              </div>
+              <button
+                onClick={() => setBlockingTarget(null)}
+                className="p-1 hover:bg-white/10 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmBlockToggle} className="p-6 space-y-4 text-xs">
+              {blockingTarget.isActive ? (
+                <>
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 leading-relaxed">
+                    Pemblokiran akan langsung:
+                    <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                      <li>Mencabut semua sesi login aktif pengguna ini.</li>
+                      <li>Memutus tautan Google OAuth &amp; menghapus token reset kata sandi.</li>
+                      <li>Menolak login password, Login Google, dan Lupa Kata Sandi.</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">
+                      Alasan Pemblokiran
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={blockReasonInput}
+                      onChange={(e) => setBlockReasonInput(e.target.value)}
+                      placeholder="Contoh: Email pegawai diretas / aktivitas mencurigakan"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 leading-relaxed">
+                  Akun akan diaktifkan kembali dan diwajibkan mengganti kata sandi saat login pertama. Pastikan email/akun pegawai sudah aman sebelum diaktifkan.
+                </div>
+              )}
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setBlockingTarget(null)}
+                  className="px-4 py-2 font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={blockLoading}
+                  className={`px-5 py-2 font-bold text-white rounded-xl disabled:opacity-50 ${
+                    blockingTarget.isActive
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-[#005929] hover:bg-[#00834A]"
+                  }`}
+                >
+                  {blockLoading
+                    ? "Memproses..."
+                    : blockingTarget.isActive
+                    ? "Ya, Blokir Sekarang"
+                    : "Ya, Aktifkan Akun"}
                 </button>
               </div>
             </form>

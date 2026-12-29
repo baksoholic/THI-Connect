@@ -53,12 +53,12 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
 
         const cleanEmail = credentials.email.toLowerCase().trim();
         const clientIp = getClientIp(req?.headers as any);
-        const emailLimit = checkRateLimit(`login:email:${cleanEmail}`, 10, 15 * 60 * 1000);
-        const ipLimit = checkRateLimit(`login:ip:${clientIp}`, 30, 15 * 60 * 1000);
-        if (!emailLimit.allowed || !ipLimit.allowed) {
-          const retry = Math.max(emailLimit.retryAfterSeconds, ipLimit.retryAfterSeconds);
+        const ipLimit = checkRateLimit(`login:ip:${clientIp}`, 60, 15 * 60 * 1000);
+        if (!ipLimit.allowed) {
           throw new Error(
-            `Terlalu banyak percobaan login gagal. Coba lagi dalam ${Math.ceil(retry / 60)} menit.`
+            `Terlalu banyak percobaan login dari jaringan ini. Coba lagi dalam ${Math.ceil(
+              ipLimit.retryAfterSeconds / 60
+            )} menit.`
           );
         }
 
@@ -68,7 +68,31 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
         });
 
         if (!user || !user.passwordHash) {
+          const unknownLimit = checkRateLimit(`login:unknown:${cleanEmail}`, 10, 15 * 60 * 1000);
+          if (!unknownLimit.allowed) {
+            throw new Error(
+              `Terlalu banyak percobaan login gagal. Coba lagi dalam ${Math.ceil(
+                unknownLimit.retryAfterSeconds / 60
+              )} menit.`
+            );
+          }
           throw new Error("Kredensial tidak valid atau akun belum terdaftar.");
+        }
+
+        // Validasi status aktif / blokir akun
+        if (!user.isActive) {
+          throw new Error("Akun Anda tidak punya akses ke aplikasi.");
+        }
+
+        // Validasi kunci sementara (auto-lockout)
+        if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+          const remainMins = Math.max(
+            1,
+            Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000)
+          );
+          throw new Error(
+            `Akun terkunci sementara karena percobaan login mencurigakan. Coba lagi dalam ${remainMins} menit atau hubungi Superadmin.`
+          );
         }
 
         const isPasswordValid = await bcrypt.compare(
@@ -77,12 +101,53 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
         );
 
         if (!isPasswordValid) {
-          throw new Error("Kata sandi yang Anda masukkan salah.");
-        }
+          const nextAttempts = (user.failedLoginAttempts || 0) + 1;
+          const shouldLock = nextAttempts >= 5;
+          const lockUntil = shouldLock ? new Date(Date.now() + 15 * 60 * 1000) : null;
 
-        // Validasi status aktif / kunci akses akun
-        if (!user.isActive) {
-          throw new Error("Akun Anda tidak punya akses ke aplikasi.");
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              failedLoginAttempts: nextAttempts,
+              ...(shouldLock ? { lockedUntil: lockUntil } : {}),
+            },
+          });
+
+          await prisma.auditLog.create({
+            data: {
+              userId: user.id,
+              action: shouldLock ? "ACCOUNT_TEMP_LOCKED" : "LOGIN_FAILED",
+              entityType: "USER",
+              entityId: user.id,
+              ipAddress: clientIp,
+              details: shouldLock
+                ? `Akun ${user.email} dikunci sementara 15 menit setelah ${nextAttempts}x gagal login (IP: ${clientIp}).`
+                : `Gagal login kata sandi salah ke-${nextAttempts} untuk ${user.email} (IP: ${clientIp}).`,
+            },
+          });
+
+          if (shouldLock) {
+            const superadmins = await prisma.user.findMany({
+              where: { isActive: true, role: { name: "SUPERADMIN" } },
+              select: { id: true },
+            });
+            if (superadmins.length > 0) {
+              await prisma.notification.createMany({
+                data: superadmins.map((sa) => ({
+                  userId: sa.id,
+                  title: "Peringatan Keamanan: Login Mencurigakan",
+                  message: `Akun ${user.name} (${user.email}) mengalami ${nextAttempts}x gagal login beruntun dari IP ${clientIp} dan dikunci sementara selama 15 menit. Segera blokir akun jika dicurigai diretas.`,
+                  type: "SECURITY_ALERT",
+                  referenceId: user.id,
+                })),
+              });
+            }
+            throw new Error(
+              "Terlalu banyak percobaan salah kata sandi (5x). Akun dikunci sementara 15 menit."
+            );
+          }
+
+          throw new Error("Kata sandi yang Anda masukkan salah.");
         }
 
         // Validasi kepemilikan email
@@ -90,6 +155,14 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
           throw new Error(
             "Akun belum diverifikasi. Silakan periksa inbox email Anda untuk mengaktifkan akun."
           );
+        }
+
+        // Reset counter gagal login jika berhasil masuk
+        if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { failedLoginAttempts: 0, lockedUntil: null },
+          });
         }
 
         return {
@@ -132,6 +205,12 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
           )}`;
         }
 
+        if (dbUser.lockedUntil && dbUser.lockedUntil.getTime() > Date.now()) {
+          return `/login?error=${encodeURIComponent(
+            "Akun sedang dikunci sementara karena percobaan login mencurigakan. Hubungi Superadmin."
+          )}`;
+        }
+
         // Update googleId & verified status jika akun terdaftar sudah ada
         if (!dbUser.googleId) {
           await prisma.user.update({
@@ -163,7 +242,7 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
           where: { email: String(token.email).toLowerCase() },
           include: { role: true, unit: true },
         });
-        if (!dbUser || !dbUser.isActive) {
+        if (!dbUser || !dbUser.isActive || (dbUser.lockedUntil && dbUser.lockedUntil.getTime() > Date.now())) {
           token.revoked = true;
           token.id = undefined;
           token.role = undefined;
