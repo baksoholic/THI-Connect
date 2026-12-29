@@ -29,11 +29,18 @@ import {
 } from "@/lib/documentCatalog";
 import { SessionUser } from "@/types";
 
+interface UploadSuccessInfo {
+  message: string;
+  isCloudStorage?: boolean;
+  documentNumber?: string;
+  title?: string;
+}
+
 interface UploadDocumentModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: SessionUser;
-  onSuccess: () => void;
+  onSuccess: (info?: UploadSuccessInfo) => void;
   defaultMainCategory?: MainCategoryCode;
 }
 
@@ -337,7 +344,12 @@ export default function UploadDocumentModal({
       setDescription("");
       setManualNumber("");
       setSetAsLastSeq(false);
-      onSuccess();
+      onSuccess({
+        message: data?.message || "Dokumen berhasil diunggah.",
+        isCloudStorage: data?.isCloudStorage,
+        documentNumber: data?.data?.documentNumber,
+        title: data?.data?.title || title.trim(),
+      });
       onClose();
     } catch (err: any) {
       setErrorMsg(err.message || "Terjadi kesalahan saat mengunggah.");

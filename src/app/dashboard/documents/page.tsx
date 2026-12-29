@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import { FileText, UploadCloud } from "lucide-react";
+import { FileText, UploadCloud, CheckCircle2, AlertTriangle, X } from "lucide-react";
 import DocumentTable from "@/components/DocumentTable";
 import UploadDocumentModal from "@/components/UploadDocumentModal";
 import { DocumentItem, SessionUser } from "@/types";
@@ -18,6 +18,18 @@ function DocumentsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"all" | "mine" | "assigned" | "public">("all");
+  const [uploadNotice, setUploadNotice] = useState<{
+    message: string;
+    isCloudStorage?: boolean;
+    documentNumber?: string;
+    title?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!uploadNotice) return;
+    const timer = setTimeout(() => setUploadNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [uploadNotice]);
 
   const user = session?.user as SessionUser | undefined;
 
@@ -88,6 +100,46 @@ function DocumentsContent() {
         </button>
       </div>
 
+      {uploadNotice && (
+        <div
+          role="status"
+          className={`p-3.5 rounded-2xl border flex items-start justify-between gap-3 text-xs shadow-sm ${
+            uploadNotice.isCloudStorage === false
+              ? "bg-amber-50 border-amber-200 text-amber-900"
+              : "bg-emerald-50 border-emerald-200 text-emerald-900"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {uploadNotice.isCloudStorage === false ? (
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            )}
+            <div>
+              <p className="font-bold">{uploadNotice.message}</p>
+              {(uploadNotice.title || uploadNotice.documentNumber) && (
+                <p className="text-[11px] opacity-90 mt-0.5">
+                  {uploadNotice.documentNumber && (
+                    <span className="font-mono font-semibold mr-1.5">
+                      {uploadNotice.documentNumber}
+                    </span>
+                  )}
+                  {uploadNotice.title}
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUploadNotice(null)}
+            className="p-1 rounded-lg hover:bg-black/5 transition-colors shrink-0"
+            aria-label="Tutup notifikasi"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Tab Navigasi Khusus User Unit */}
       {!hasAllUnitAccess && (
         <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
@@ -154,7 +206,10 @@ function DocumentsContent() {
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
         user={user}
-        onSuccess={fetchDocuments}
+        onSuccess={(info) => {
+          if (info) setUploadNotice(info);
+          fetchDocuments();
+        }}
         defaultMainCategory={defaultMainCategory}
       />
     </div>
