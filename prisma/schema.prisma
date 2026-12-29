@@ -541,6 +541,32 @@ model LandAsset {
   @@map("land_assets")
 }
 
+// ========================================================
+// PELAPORAN KEUANGAN KERUMAHTANGGAAN (KAS RT YAYASAN)
+// ========================================================
+
+model HouseholdTransaction {
+  id              String   @id @default(uuid())
+  rowNumber       Int?     @map("row_number")
+  type            String   // "INCOME" | "EXPENSE"
+  transactionDate DateTime @map("transaction_date")
+  category        String   // e.g. "Snack Rapat", "Perjalanan Dinas", "Tf Operasional"
+  description     String
+  amount          Float
+  notes           String?
+  receiptName     String?  @map("receipt_name")
+  receiptUrl      String?  @map("receipt_url")
+  receiptFileId   String?  @map("receipt_file_id")
+  source          String   @default("MANUAL") // "EXCEL_IMPORT" | "MANUAL" | "MOBILE_CAMERA"
+  createdById     String?  @map("created_by_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([type, transactionDate])
+  @@index([category])
+  @@map("household_transactions")
+}
+
 model DocumentDeleteRequest {
   id           String    @id @default(uuid())
   documentId   String    @map("document_id")

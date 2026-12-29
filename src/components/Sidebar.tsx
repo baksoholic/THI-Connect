@@ -33,6 +33,7 @@ import {
   Images,
   ScrollText,
   MapPin,
+  Wallet,
 } from "lucide-react";
 import ThiConnectLogo from "./ThiConnectLogo";
 import { SessionUser } from "@/types";
@@ -113,6 +114,12 @@ export default function Sidebar({
           href: "/dashboard/land-assets",
           icon: MapPin,
           show: isSuperadmin || isYayasan,
+        },
+        {
+          name: "Keuangan Kerumahtanggaan",
+          href: "/dashboard/household-finance",
+          icon: Wallet,
+          show: isSuperadmin || isYayasan || user.role === "KEPALA_BIDANG",
         },
       ],
     },

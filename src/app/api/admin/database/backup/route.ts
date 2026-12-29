@@ -48,6 +48,7 @@ export async function GET() {
       employeeMoods,
       landAssets,
       documentDeleteRequests,
+      householdTransactions,
     ] = await Promise.all([
       prisma.role.findMany(),
       prisma.unit.findMany(),
@@ -75,6 +76,7 @@ export async function GET() {
       prisma.employeeMood.findMany(),
       prisma.landAsset.findMany(),
       prisma.documentDeleteRequest.findMany(),
+      prisma.householdTransaction.findMany(),
     ]);
 
     const now = new Date();
@@ -107,6 +109,7 @@ export async function GET() {
           systemSettings: systemSettings.length,
           auditLogs: auditLogs.length,
           landAssets: landAssets.length,
+          householdTransactions: householdTransactions.length,
         },
       },
       data: {
@@ -136,6 +139,7 @@ export async function GET() {
         employeeMoods,
         landAssets,
         documentDeleteRequests,
+        householdTransactions,
       },
     };
 

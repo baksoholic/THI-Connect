@@ -1,0 +1,87 @@
+/**
+ * Katalog & Helper Modul Keuangan Kerumahtanggaan (Kas RT Yayasan YPI THI)
+ */
+
+export const HOUSEHOLD_EXPENSE_CATEGORIES = [
+  "Pulsa Internet/Jasa",
+  "Snack Rapat",
+  "Pengurusan Perizinan",
+  "ATK/Peralatan",
+  "Makan Siang/ Malam",
+  "Bingkisan",
+  "Perjalanan Dinas",
+  "Beban Rumah Tangga",
+] as const;
+
+export const HOUSEHOLD_INCOME_CATEGORIES = [
+  "Tf Operasional Rumah Tangga Yayasan",
+  "Tf Perjalanan & Pengurusan Wakaf",
+  "Tf Sertifikat Wakaf",
+  "Penerimaan Lainnya",
+] as const;
+
+export function normalizeHouseholdCategory(raw: string, type: "INCOME" | "EXPENSE"): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) {
+    return type === "INCOME" ? "Tf Operasional Rumah Tangga Yayasan" : "Beban Rumah Tangga";
+  }
+
+  if (type === "EXPENSE") {
+    const match = HOUSEHOLD_EXPENSE_CATEGORIES.find(
+      (cat) => cat.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (match) return match;
+    if (trimmed.toLowerCase().includes("beban rumah tangga")) return "Beban Rumah Tangga";
+  }
+
+  return trimmed;
+}
+
+export function classifyIncomeCategory(description: string): string {
+  const lower = (description || "").toLowerCase();
+  if (lower.includes("sertifikat")) return "Tf Sertifikat Wakaf";
+  if (lower.includes("wakaf") || lower.includes("perjalanan")) {
+    return "Tf Perjalanan & Pengurusan Wakaf";
+  }
+  if (lower.includes("operasional")) return "Tf Operasional Rumah Tangga Yayasan";
+  return "Penerimaan Lainnya";
+}
+
+export function formatRupiah(amount: number): string {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
+}
+
+/**
+ * Ekstrak Google Drive File ID dari URL Drive agar bisa dipratinjau / thumbnail di UI
+ */
+export function extractGdriveFileId(url?: string | null): string | null {
+  if (!url) return null;
+  const match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : null;
+}
+
+export function getReceiptPreviewUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const fileId = extractGdriveFileId(url);
+  if (fileId) {
+    return `https://drive.google.com/file/d/${fileId}/preview`;
+  }
+  return url;
+}
+
+export function getReceiptThumbnailUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const fileId = extractGdriveFileId(url);
+  if (fileId) {
+    return `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`;
+  }
+  if (url.startsWith("/api/uploads/") || /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(url)) {
+    return url;
+  }
+  return null;
+}
