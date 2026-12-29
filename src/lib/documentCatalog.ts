@@ -152,14 +152,17 @@ export function findSuratKeluarType(codeOrAbbr?: string | null): SuratKeluarType
 
 /**
  * Format standar nomor surat keluar:
- * [KODE].[URUT]/[SINGKATAN]-THI/[BULAN_ROMAWI]/[TAHUN]
- * Contoh: 03.020/SPm-THI/IX/2026
+ * - Yayasan: [KODE].[URUT]/[SINGKATAN]-THI/[BULAN_ROMAWI]/[TAHUN]
+ *   Contoh: 03.020/SPm-THI/IX/2026
+ * - Unit:    [KODE].[URUT]/[SINGKATAN]-THI/[UNIT]/[BULAN_ROMAWI]/[TAHUN]
+ *   Contoh: 03.020/SPm-THI/SDIT/IX/2026
  */
 export function formatSuratKeluarNumber(params: {
   letterCode: string;
   sequenceNumber: number;
   abbr?: string;
   date: Date | string;
+  unitCode?: string | null;
 }): string {
   const typeObj = findSuratKeluarType(params.letterCode);
   const code = (typeObj?.code || params.letterCode).padStart(2, "0").slice(-2);
@@ -169,6 +172,10 @@ export function formatSuratKeluarNumber(params: {
   const validDate = Number.isNaN(d.getTime()) ? new Date() : d;
   const roman = toRomanMonth(validDate);
   const year = validDate.getFullYear();
+  const unitTag = formatUnitLetterTag(params.unitCode);
+  if (unitTag) {
+    return `${code}.${seq}/${abbr}-THI/${unitTag}/${roman}/${year}`;
+  }
   return `${code}.${seq}/${abbr}-THI/${roman}/${year}`;
 }
 
@@ -263,6 +270,65 @@ export function getSubCategoryLabel(mainCategory: string, subCategory?: string |
  */
 export function isYayasanAdminRole(role?: string | null): boolean {
   return role === "SUPERADMIN" || role === "YAYASAN";
+}
+
+/**
+ * Tag singkat nama unit untuk disisipkan ke penomoran Surat Keluar Unit (misal `/SDIT/`).
+ * Mengembalikan string kosong `""` untuk level `YAYASAN` agar format Yayasan tetap
+ * `[KODE].[URUT]/[SINGKATAN]-THI/[ROMAWI]/[TAHUN]`.
+ */
+export function formatUnitLetterTag(unitCode?: string | null): string {
+  const raw = (unitCode || "YAYASAN").toUpperCase().trim();
+  if (!raw || raw === "YAYASAN") return "";
+
+  const aliasMap: Record<string, string> = {
+    TKIT_THI: "TKIT",
+    TKIT_CIPONDOH: "TKIT",
+    TK: "TKIT",
+    SDIT_THI: "SDIT",
+    SDIT_CIPONDOH: "SDIT",
+    SD: "SDIT",
+    SMPIT_THI: "SMPIT",
+    SMPIT_CIPONDOH: "SMPIT",
+    SMP: "SMPIT",
+    SMAIT_THI: "SMAIT",
+    SMAIT_CIPONDOH: "SMAIT",
+    SMA: "SMAIT",
+    RA_HK: "RA-HK",
+    RA_HK_CIPONDOH: "RA-HK",
+    SDIT_MOTHI: "SDIT-MOTHI",
+    SDIT_MOTHI_SEPATAN: "SDIT-MOTHI",
+    SMPIT_HATHI: "SMPIT-HATHI",
+    SMPIT_HATHI_SEPATAN: "SMPIT-HATHI",
+    SDIT_BAITHI: "SDIT-BAITHI",
+    SDIT_BAITHI_BUARAN: "SDIT-BAITHI",
+    SMPI_DI_SERANG: "SMPI-DI",
+    MA_DI_SERANG: "MA-DI",
+    BID_PENDIDIKAN: "BID-PENDIDIKAN",
+    BID_KEUANGAN: "BID-KEUANGAN",
+    KEU: "BID-KEUANGAN",
+    BID_SARPRAS: "BID-SARPRAS",
+    SARPRAS: "BID-SARPRAS",
+    BID_SDM: "BID-SDM",
+    SDM: "BID-SDM",
+    BID_BISNIS: "BID-BISNIS",
+    SATGAS_MONEV: "MONEV",
+  };
+  if (aliasMap[raw]) return aliasMap[raw];
+
+  const cleaned = raw
+    .replace(/_THI$/, "")
+    .replace(/[/\\_\s]+/g, "-")
+    .replace(/[^A-Z0-9-]/g, "")
+    .replace(/^-|-$/g, "");
+  return cleaned || "UNIT";
+}
+
+/**
+ * Scope key unik untuk counter penomoran surat keluar per unit ("YAYASAN" atau tag unit seperti "SDIT").
+ */
+export function resolveUnitScopeKey(unitCode?: string | null): string {
+  return formatUnitLetterTag(unitCode) || "YAYASAN";
 }
 
 /**

@@ -5,12 +5,16 @@ import { prisma } from "@/lib/prisma";
 import {
   findSuratKeluarType,
   formatSuratKeluarNumber,
+  formatUnitLetterTag,
+  isYayasanAdminRole,
+  resolveUnitScopeKey,
   toRomanMonth,
 } from "@/lib/documentCatalog";
+import { SessionUser } from "@/types";
 
 /**
- * GET /api/documents/next-number?letterCode=03&date=2026-09-15
- * Menghitung preview nomor surat keluar berikutnya berdasarkan kode_jenis + tahun
+ * GET /api/documents/next-number?letterCode=03&date=2026-09-15&unitId=...
+ * Menghitung preview nomor surat keluar berikutnya berdasarkan kode_jenis + tahun + unitScope
  */
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
@@ -18,9 +22,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
   }
 
+  const user = session.user as SessionUser;
+  const isYayasan = isYayasanAdminRole(user.role);
+
   const { searchParams } = new URL(req.url);
   const letterCodeParam = searchParams.get("letterCode") || "01";
   const dateParam = searchParams.get("date") || new Date().toISOString().slice(0, 10);
+  const unitIdParam = (searchParams.get("unitId") || "").trim();
+  const unitCodeParam = (searchParams.get("unitCode") || "").trim();
 
   const letterType = findSuratKeluarType(letterCodeParam);
   if (!letterType) {
@@ -35,22 +44,51 @@ export async function GET(req: Request) {
   const year = validDate.getFullYear();
 
   try {
+    // Tentukan unit tujuan: User Yayasan boleh pilih unit; User Unit selalu terkunci ke unitnya
+    let effectiveUnitId = user.unitId || null;
+    let effectiveUnitCode = user.unitCode || "YAYASAN";
+
+    if (isYayasan && unitIdParam) {
+      const targetUnit = await prisma.unit.findUnique({
+        where: { id: unitIdParam },
+        select: { id: true, code: true },
+      });
+      if (targetUnit) {
+        effectiveUnitId = targetUnit.id;
+        effectiveUnitCode = targetUnit.code;
+      }
+    } else if (isYayasan && unitCodeParam) {
+      effectiveUnitCode = unitCodeParam;
+    } else if (!effectiveUnitCode && effectiveUnitId) {
+      const userUnit = await prisma.unit.findUnique({
+        where: { id: effectiveUnitId },
+        select: { code: true },
+      });
+      if (userUnit) effectiveUnitCode = userUnit.code;
+    }
+
+    const unitTag = formatUnitLetterTag(effectiveUnitCode);
+    const unitScope = resolveUnitScopeKey(effectiveUnitCode);
+
     const counter = await prisma.letterSequenceCounter.findUnique({
       where: {
-        letterCode_year: {
+        letterCode_year_unitScope: {
           letterCode: letterType.code,
           year,
+          unitScope,
         },
       },
     });
 
-    // Fallback: juga cek dokumen existing dengan letterTypeCode & documentYear yang sama
-    // agar tidak tabrakan jika ada counter lama / seed manual
+    // Fallback: juga cek dokumen existing dengan format unitScope yang sama
     const maxDocAgg = await prisma.document.aggregate({
       where: {
         letterTypeCode: letterType.code,
         documentYear: year,
         numberingMode: "AUTO",
+        ...(unitTag
+          ? { documentNumber: { contains: `/${unitTag}/` } }
+          : { unit: { code: "YAYASAN" } }),
       },
       _max: { sequenceNumber: true },
     });
@@ -62,6 +100,7 @@ export async function GET(req: Request) {
       sequenceNumber: nextSeq,
       abbr: letterType.abbr,
       date: validDate,
+      unitCode: effectiveUnitCode,
     });
 
     // Pastikan tidak menabrak dokumen yang kebetulan diinput manual dengan nomor sama
@@ -78,6 +117,7 @@ export async function GET(req: Request) {
         sequenceNumber: nextSeq,
         abbr: letterType.abbr,
         date: validDate,
+        unitCode: effectiveUnitCode,
       });
       guard += 1;
     }
@@ -88,6 +128,8 @@ export async function GET(req: Request) {
       label: letterType.label,
       year,
       romanMonth: toRomanMonth(validDate),
+      unitScope,
+      unitTag: unitTag || null,
       lastSeq,
       nextSeq,
       previewNumber,

@@ -147,10 +147,11 @@ model LetterSequenceCounter {
   id         String   @id @default(uuid())
   letterCode String   @map("letter_code")
   year       Int
+  unitScope  String   @default("YAYASAN") @map("unit_scope")
   lastSeq    Int      @default(0) @map("last_seq")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  @@unique([letterCode, year])
+  @@unique([letterCode, year, unitScope])
   @@map("letter_sequence_counters")
 }
 

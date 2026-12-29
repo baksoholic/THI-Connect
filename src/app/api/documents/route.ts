@@ -9,9 +9,11 @@ import {
   findSuratKeluarType,
   formatReportPeriod,
   formatSuratKeluarNumber,
+  formatUnitLetterTag,
   formatUnitSlugForFilename,
   isYayasanAdminRole,
   parseSequenceFromLetterNumber,
+  resolveUnitScopeKey,
 } from "@/lib/documentCatalog";
 import { SessionUser } from "@/types";
 
@@ -369,14 +371,18 @@ export async function POST(req: Request) {
       finalSubCategory = typeObj.code;
       numberingMode = numberingModeRaw === "MANUAL" ? "MANUAL" : "AUTO";
 
+      const unitTag = formatUnitLetterTag(targetUnit.code);
+      const unitScope = resolveUnitScopeKey(targetUnit.code);
+
       if (numberingMode === "AUTO") {
-        // Transaksi atomik untuk reservasi nomor urut berikutnya agar bebas race condition
+        // Transaksi atomik untuk reservasi nomor urut berikutnya per unitScope agar bebas race condition
         const reserved = await prisma.$transaction(async (tx) => {
           const counter = await tx.letterSequenceCounter.findUnique({
             where: {
-              letterCode_year: {
+              letterCode_year_unitScope: {
                 letterCode: typeObj.code,
                 year: documentYear,
+                unitScope,
               },
             },
           });
@@ -386,6 +392,9 @@ export async function POST(req: Request) {
               letterTypeCode: typeObj.code,
               documentYear,
               numberingMode: "AUTO",
+              ...(unitTag
+                ? { documentNumber: { contains: `/${unitTag}/` } }
+                : { unit: { code: "YAYASAN" } }),
             },
             _max: { sequenceNumber: true },
           });
@@ -397,6 +406,7 @@ export async function POST(req: Request) {
             sequenceNumber: candidateSeq,
             abbr: typeObj.abbr,
             date: documentDate,
+            unitCode: targetUnit.code,
           });
 
           // Skip jika nomor persis tersebut sudah pernah diinput manual
@@ -413,21 +423,24 @@ export async function POST(req: Request) {
               sequenceNumber: candidateSeq,
               abbr: typeObj.abbr,
               date: documentDate,
+              unitCode: targetUnit.code,
             });
             guard += 1;
           }
 
           await tx.letterSequenceCounter.upsert({
             where: {
-              letterCode_year: {
+              letterCode_year_unitScope: {
                 letterCode: typeObj.code,
                 year: documentYear,
+                unitScope,
               },
             },
             update: { lastSeq: candidateSeq },
             create: {
               letterCode: typeObj.code,
               year: documentYear,
+              unitScope,
               lastSeq: candidateSeq,
             },
           });
@@ -469,15 +482,17 @@ export async function POST(req: Request) {
         if (setAsLastSeq && parsedSeq !== null) {
           await prisma.letterSequenceCounter.upsert({
             where: {
-              letterCode_year: {
+              letterCode_year_unitScope: {
                 letterCode: typeObj.code,
                 year: documentYear,
+                unitScope,
               },
             },
             update: { lastSeq: parsedSeq },
             create: {
               letterCode: typeObj.code,
               year: documentYear,
+              unitScope,
               lastSeq: parsedSeq,
             },
           });

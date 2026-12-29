@@ -24,6 +24,7 @@ import {
   SURAT_MASUK_SUBCATEGORIES,
   TRIWULAN_OPTIONS,
   formatReportPeriod,
+  formatUnitLetterTag,
   isYayasanAdminRole,
 } from "@/lib/documentCatalog";
 import { SessionUser } from "@/types";
@@ -130,18 +131,25 @@ export default function UploadDocumentModal({
     }
   }, [defaultMainCategory, isOpen]);
 
-  // Hitung nomor surat otomatis dari server setiap kali jenis surat / tanggal berubah
+  const selectedUnitObj = units.find((u) => u.id === unitId);
+  const effectiveUnitCode = selectedUnitObj?.code || user.unitCode || "YAYASAN";
+  const effectiveUnitTag = formatUnitLetterTag(effectiveUnitCode);
+
+  // Hitung nomor surat otomatis dari server setiap kali jenis surat / tanggal / unit berubah
   useEffect(() => {
     if (!isOpen || mainCategory !== "SURAT_KELUAR" || numberingMode !== "AUTO") {
       return;
     }
     let active = true;
     setIsLoadingSeq(true);
-    fetch(
-      `/api/documents/next-number?letterCode=${encodeURIComponent(
-        suratKeluarCode
-      )}&date=${encodeURIComponent(documentDate)}`
-    )
+    const params = new URLSearchParams({
+      letterCode: suratKeluarCode,
+      date: documentDate,
+    });
+    if (unitId) params.set("unitId", unitId);
+    if (effectiveUnitCode) params.set("unitCode", effectiveUnitCode);
+
+    fetch(`/api/documents/next-number?${params.toString()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => {
         if (active && res?.previewNumber) {
@@ -156,12 +164,9 @@ export default function UploadDocumentModal({
     return () => {
       active = false;
     };
-  }, [isOpen, mainCategory, numberingMode, suratKeluarCode, documentDate]);
+  }, [isOpen, mainCategory, numberingMode, suratKeluarCode, documentDate, unitId, effectiveUnitCode]);
 
   if (!isOpen) return null;
-
-  const selectedUnitObj = units.find((u) => u.id === unitId);
-  const effectiveUnitCode = selectedUnitObj?.code || user.unitCode || "YAYASAN";
 
   const activeSubCategory =
     mainCategory === "DOKUMEN"
@@ -195,11 +200,19 @@ export default function UploadDocumentModal({
       : parsed.getFullYear();
   })();
 
+  const defaultExampleNumber = effectiveUnitTag
+    ? `03.020/SPm-THI/${effectiveUnitTag}/IX/2026`
+    : "03.020/SPm-THI/IX/2026";
+
+  const fallbackAutoPreview = effectiveUnitTag
+    ? `01.001/${activeSuratType?.abbr || "SK"}-THI/${effectiveUnitTag}/I/${docYear}`
+    : `01.001/${activeSuratType?.abbr || "SK"}-THI/I/${docYear}`;
+
   const effectiveDocNumberForPreview =
     mainCategory === "SURAT_KELUAR"
       ? numberingMode === "AUTO"
-        ? autoPreviewNumber || `01.001/${activeSuratType?.abbr || "SK"}-THI/I/${docYear}`
-        : manualNumber || "03.020/SPm-THI/IX/2026"
+        ? autoPreviewNumber || fallbackAutoPreview
+        : manualNumber || defaultExampleNumber
       : manualNumber || null;
 
   const previewFilename = generateArchiveFilename({
@@ -593,7 +606,7 @@ export default function UploadDocumentModal({
                       <input
                         type="text"
                         required
-                        placeholder="03.020/SPm-THI/IX/2026"
+                        placeholder={defaultExampleNumber}
                         value={manualNumber}
                         onChange={(e) => setManualNumber(e.target.value)}
                         className="w-full text-xs font-mono px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#D6AD50]"
