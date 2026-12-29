@@ -83,6 +83,9 @@ async function canReadUploadedFile(user: SessionUser, safeName: string): Promise
       isPublic: true,
       unitId: true,
       uploaderId: true,
+      unit: {
+        select: { parentId: true },
+      },
       accesses: {
         where: { userId: user.id },
         select: { id: true },
@@ -107,6 +110,9 @@ async function canReadUploadedFile(user: SessionUser, safeName: string): Promise
     doc.isPublic ||
     doc.uploaderId === user.id ||
     (Boolean(user.unitId) && doc.unitId === user.unitId) ||
+    (user.role === "KEPALA_BIDANG" &&
+      Boolean(user.unitId) &&
+      doc.unit?.parentId === user.unitId) ||
     doc.accesses.length > 0 ||
     doc.approvalSteps.length > 0
   );

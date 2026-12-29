@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   X,
   UploadCloud,
@@ -104,6 +104,13 @@ export default function UploadDocumentModal({
   const [isPublic, setIsPublic] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const errorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (errorMsg && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [errorMsg]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -290,9 +297,39 @@ export default function UploadDocumentModal({
         body: formData,
       });
 
-      const data = await res.json();
+      const contentType = res.headers.get("content-type") || "";
+      let data: any = null;
+      if (contentType.includes("application/json")) {
+        data = await res.json().catch(() => null);
+      } else {
+        const rawText = await res.text().catch(() => "");
+        if (!res.ok) {
+          if (res.status === 413) {
+            throw new Error(
+              "Ukuran berkas melebihi batas unggahan server (HTTP 413). Kompres berkas lalu coba lagi."
+            );
+          }
+          if (res.status === 401) {
+            throw new Error("Sesi login Anda telah berakhir. Silakan muat ulang halaman dan login kembali.");
+          }
+          if (res.status === 502 || res.status === 504) {
+            throw new Error(`Server sedang tidak merespons (HTTP ${res.status}). Silakan coba beberapa saat lagi.`);
+          }
+          throw new Error(
+            rawText && rawText.length < 200
+              ? rawText
+              : `Gagal mengunggah dokumen (HTTP ${res.status}).`
+          );
+        }
+      }
+
       if (!res.ok) {
-        throw new Error(data.message || "Gagal mengunggah dokumen.");
+        if (res.status === 401) {
+          throw new Error(
+            data?.message || "Sesi login Anda telah berakhir. Silakan login kembali."
+          );
+        }
+        throw new Error(data?.message || `Gagal mengunggah dokumen (HTTP ${res.status}).`);
       }
 
       setFile(null);
@@ -335,7 +372,11 @@ export default function UploadDocumentModal({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
             {errorMsg && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <div
+                ref={errorRef}
+                role="alert"
+                className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2"
+              >
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
@@ -860,28 +901,39 @@ export default function UploadDocumentModal({
             </label>
           </div>
 
-          <div className="px-4 py-3 sm:px-5 border-t border-gray-100 bg-gray-50/70 flex justify-end gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="px-5 py-2 text-xs font-bold text-white bg-[#005929] hover:bg-[#00834A] rounded-xl transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
-            >
-              {isLoading ? (
-                <>
-                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Mengunggah...
-                </>
-              ) : (
-                "Simpan & Unggah"
-              )}
-            </button>
+          <div className="px-4 py-3 sm:px-5 border-t border-gray-100 bg-gray-50/70 space-y-2 shrink-0">
+            {errorMsg && (
+              <div
+                role="alert"
+                className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-center gap-1.5"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span className="line-clamp-2">{errorMsg}</span>
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="px-5 py-2 text-xs font-bold text-white bg-[#005929] hover:bg-[#00834A] rounded-xl transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+              >
+                {isLoading ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    Mengunggah...
+                  </>
+                ) : (
+                  "Simpan & Unggah"
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </div>

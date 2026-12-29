@@ -185,6 +185,9 @@ export function decryptSecretValue(storedValue: string): string {
   }
   const key = getEncryptionKey();
   if (!key) {
+    console.error(
+      "[SECURITY] Secret terenkripsi ditemukan, tetapi SETTINGS_ENCRYPTION_KEY / NEXTAUTH_SECRET belum diset atau masih memakai nilai default."
+    );
     return storedValue;
   }
 
@@ -205,6 +208,9 @@ export function decryptSecretValue(storedValue: string): string {
     ]);
     return decrypted.toString("utf8");
   } catch {
+    console.error(
+      "[SECURITY] Gagal mendekripsi secret dari database. Pastikan SETTINGS_ENCRYPTION_KEY / NEXTAUTH_SECRET sama dengan saat secret disimpan."
+    );
     // Jika kunci berbeda / format tidak cocok, kembalikan nilai asli tanpa crash
     return storedValue;
   }
