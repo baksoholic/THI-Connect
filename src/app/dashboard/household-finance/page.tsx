@@ -28,11 +28,13 @@ import {
   TrendingUp,
   Image as ImageIcon,
   RotateCcw,
+  Lock,
 } from "lucide-react";
 import { SessionUser } from "@/types";
 import {
   HOUSEHOLD_EXPENSE_CATEGORIES,
   HOUSEHOLD_INCOME_CATEGORIES,
+  canAccessHouseholdFinance,
   formatRupiah,
   getReceiptPreviewUrl,
 } from "@/lib/householdFinanceCatalog";
@@ -200,7 +202,13 @@ export default function HouseholdFinancePage() {
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const hasAccess = canAccessHouseholdFinance(user);
+
   const fetchFinanceData = useCallback(async () => {
+    if (!hasAccess) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const params = new URLSearchParams();
@@ -222,7 +230,7 @@ export default function HouseholdFinancePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [dateFrom, dateTo, search, categoryFilter, receiptFilter, sortDir]);
+  }, [dateFrom, dateTo, search, categoryFilter, receiptFilter, sortDir, hasAccess]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -233,7 +241,22 @@ export default function HouseholdFinancePage() {
 
   if (!user) return null;
 
-  const canDelete = user.role === "SUPERADMIN" || user.role === "KEPALA_BIDANG";
+  if (!hasAccess) {
+    return (
+      <div className="max-w-lg mx-auto mt-12 p-8 bg-white rounded-2xl border border-rose-200 text-center space-y-3 shadow-sm">
+        <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+          <Lock className="w-6 h-6" />
+        </div>
+        <h2 className="text-base font-bold text-gray-900">Akses Ditolak</h2>
+        <p className="text-xs text-gray-600 leading-relaxed">
+          Modul <strong>Pelaporan Keuangan Kerumahtanggaan</strong> hanya dapat diakses oleh pengguna level <strong>Yayasan (Superadmin / BPH)</strong> dan <strong>Kepala Bidang Keuangan</strong>.
+        </p>
+      </div>
+    );
+  }
+
+  const canDelete =
+    hasAccess && (user.role === "SUPERADMIN" || user.role === "KEPALA_BIDANG");
   const expenses = transactions.filter((t) => t.type === "EXPENSE");
   const incomes = transactions.filter((t) => t.type === "INCOME");
 

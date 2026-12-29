@@ -2,6 +2,25 @@
  * Katalog & Helper Modul Keuangan Kerumahtanggaan (Kas RT Yayasan YPI THI)
  */
 
+export function canAccessHouseholdFinance(user?: {
+  role?: string | null;
+  subRole?: string | null;
+  unitCode?: string | null;
+  unitName?: string | null;
+  email?: string | null;
+} | null): boolean {
+  if (!user) return false;
+  if (user.role === "SUPERADMIN" || user.role === "YAYASAN") return true;
+  if (user.role === "KEPALA_BIDANG") {
+    const hay = [user.unitCode, user.unitName, user.subRole, user.email]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return hay.includes("keuangan");
+  }
+  return false;
+}
+
 export const HOUSEHOLD_EXPENSE_CATEGORIES = [
   "Pulsa Internet/Jasa",
   "Snack Rapat",

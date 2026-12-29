@@ -6,14 +6,13 @@ import { uploadDocumentToStorage } from "@/lib/gdrive";
 import { ALL_INITIAL_HOUSEHOLD_TRANSACTIONS } from "@/lib/householdFinanceSeed";
 import {
   HOUSEHOLD_EXPENSE_CATEGORIES,
+  canAccessHouseholdFinance,
   classifyIncomeCategory,
   normalizeHouseholdCategory,
 } from "@/lib/householdFinanceCatalog";
 import { SessionUser } from "@/types";
 
 export const dynamic = "force-dynamic";
-
-const ALLOWED_ROLES = ["SUPERADMIN", "YAYASAN", "KEPALA_BIDANG"];
 
 async function ensureInitialHouseholdSeed() {
   const count = await prisma.householdTransaction.count();
@@ -52,11 +51,11 @@ export async function GET(req: Request) {
   }
 
   const user = session.user as SessionUser;
-  if (!ALLOWED_ROLES.includes(user.role)) {
+  if (!canAccessHouseholdFinance(user)) {
     return NextResponse.json(
       {
         message:
-          "Akses ditolak: Modul Keuangan Kerumahtanggaan hanya dapat diakses oleh Pengurus Yayasan, Superadmin, atau Kepala Bidang.",
+          "Akses ditolak: Modul Keuangan Kerumahtanggaan hanya untuk Level Yayasan dan Kepala Bidang Keuangan.",
       },
       { status: 403 }
     );
@@ -243,9 +242,9 @@ export async function POST(req: Request) {
   }
 
   const user = session.user as SessionUser;
-  if (!ALLOWED_ROLES.includes(user.role)) {
+  if (!canAccessHouseholdFinance(user)) {
     return NextResponse.json(
-      { message: "Akses ditolak untuk menambah transaksi keuangan kerumahtanggaan." },
+      { message: "Akses ditolak: Modul ini hanya untuk Level Yayasan dan Kepala Bidang Keuangan." },
       { status: 403 }
     );
   }

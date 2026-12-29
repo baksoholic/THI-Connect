@@ -3,10 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { deleteDocumentFromStorage, uploadDocumentToStorage } from "@/lib/gdrive";
-import { normalizeHouseholdCategory } from "@/lib/householdFinanceCatalog";
+import { canAccessHouseholdFinance, normalizeHouseholdCategory } from "@/lib/householdFinanceCatalog";
 import { SessionUser } from "@/types";
-
-const ALLOWED_ROLES = ["SUPERADMIN", "YAYASAN", "KEPALA_BIDANG"];
 
 export async function PATCH(
   req: Request,
@@ -18,8 +16,11 @@ export async function PATCH(
   }
 
   const user = session.user as SessionUser;
-  if (!ALLOWED_ROLES.includes(user.role)) {
-    return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
+  if (!canAccessHouseholdFinance(user)) {
+    return NextResponse.json(
+      { message: "Akses ditolak: Modul ini hanya untuk Level Yayasan dan Kepala Bidang Keuangan." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -155,9 +156,12 @@ export async function DELETE(
   }
 
   const user = session.user as SessionUser;
-  if (user.role !== "SUPERADMIN" && user.role !== "KEPALA_BIDANG") {
+  const canDelete =
+    canAccessHouseholdFinance(user) &&
+    (user.role === "SUPERADMIN" || user.role === "KEPALA_BIDANG");
+  if (!canDelete) {
     return NextResponse.json(
-      { message: "Hanya Superadmin atau Kepala Bidang yang dapat menghapus transaksi." },
+      { message: "Hanya Superadmin atau Kepala Bidang Keuangan yang dapat menghapus transaksi." },
       { status: 403 }
     );
   }

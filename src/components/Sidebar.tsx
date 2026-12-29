@@ -36,6 +36,7 @@ import {
   Wallet,
 } from "lucide-react";
 import ThiConnectLogo from "./ThiConnectLogo";
+import { canAccessHouseholdFinance } from "@/lib/householdFinanceCatalog";
 import { SessionUser } from "@/types";
 
 interface SidebarProps {
@@ -119,7 +120,7 @@ export default function Sidebar({
           name: "Keuangan Kerumahtanggaan",
           href: "/dashboard/household-finance",
           icon: Wallet,
-          show: isSuperadmin || isYayasan || user.role === "KEPALA_BIDANG",
+          show: canAccessHouseholdFinance(user),
         },
       ],
     },
