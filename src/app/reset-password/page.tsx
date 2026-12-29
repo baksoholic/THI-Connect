@@ -4,6 +4,7 @@ import React, { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, CheckCircle2, AlertCircle, Loader2, ArrowLeft } from "lucide-react";
+import ThiConnectLogo from "@/components/ThiConnectLogo";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -60,8 +61,8 @@ function ResetPasswordForm() {
       <div className="absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
 
       <div className="text-center mb-6">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white/15 border border-white/30 shadow-inner mb-3 backdrop-blur-md font-extrabold text-white">
-          THI
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/90 border border-white/60 shadow-lg mb-3 backdrop-blur-md">
+          <ThiConnectLogo className="w-9 h-9" />
         </div>
         <h1 className="text-xl font-bold text-white">Atur Ulang Kata Sandi</h1>
         <p className="text-xs sm:text-sm text-white/75 mt-1.5">

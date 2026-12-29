@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Mail, Lock, AlertCircle, Loader2, Eye, EyeOff } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import ThiConnectLogo from "@/components/ThiConnectLogo";
 
 const REMEMBER_EMAIL_KEY = "thi_connect_remember_email";
 
@@ -85,12 +86,8 @@ function LoginForm() {
     <main className="relative z-10 w-full max-w-md rounded-2xl glass-strong p-6 sm:p-9 transition-all duration-300">
       {/* Header Kartu */}
       <div className="text-center mb-7">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white/85 dark:bg-white/95 shadow-[0_8px_24px_rgba(0,89,41,0.18)] border border-gold/40 mb-4 p-2">
-          <img
-            src="/logo-thi.png"
-            alt="Logo YPI Tunas Harapan Ilahi"
-            className="w-full h-full object-contain"
-          />
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white/90 dark:bg-white/95 shadow-[0_8px_24px_rgba(0,89,41,0.18)] border border-gold/40 mb-4 p-2">
+          <ThiConnectLogo className="w-11 h-11" />
         </div>
         <p className="overline-label mb-1">YPI Tunas Harapan Ilahi</p>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">

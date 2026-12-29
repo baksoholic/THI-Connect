@@ -34,6 +34,7 @@ import {
   ScrollText,
   MapPin,
 } from "lucide-react";
+import ThiConnectLogo from "./ThiConnectLogo";
 import { SessionUser } from "@/types";
 
 interface SidebarProps {
@@ -317,11 +318,7 @@ export default function Sidebar({
         >
           <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-white/90 dark:bg-white/95 flex items-center justify-center p-1 shadow-[0_4px_14px_rgba(0,89,41,0.16)] border border-gold/40 shrink-0">
-              <img
-                src="/logo-thi.png"
-                alt="Logo YPI THI"
-                className="w-full h-full object-contain"
-              />
+              <ThiConnectLogo className="w-7 h-7" />
             </div>
             {(!collapsed || isMobile) && (
               <div className="min-w-0">
