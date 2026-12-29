@@ -449,10 +449,18 @@ export default function HouseholdFinancePage() {
     doc.setFontSize(14);
     doc.text("Laporan Keuangan Kerumahtanggaan - YPI Tunas Harapan Ilahi", 14, 15);
     doc.setFontSize(9);
+
+    const totalMasuk = transactions
+      .filter((t) => t.type === "INCOME")
+      .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+    const totalKeluar = transactions
+      .filter((t) => t.type !== "INCOME")
+      .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+
     doc.text(
-      `Periode: ${dateFrom || "Jul 2025"} s/d ${dateTo || "Sekarang"}  |  Total Masuk: ${formatRupiah(
+      `Periode: ${dateFrom || "Jul 2025"} s/d ${dateTo || "Sekarang"}  |  Total Dana Masuk: ${formatRupiah(
         summary.periodIncome
-      )}  |  Total Keluar: ${formatRupiah(summary.periodExpense)}  |  Saldo Akhir: ${formatRupiah(
+      )}  |  Total Dana Keluar: ${formatRupiah(summary.periodExpense)}  |  Saldo Akhir: ${formatRupiah(
         summary.closingBalance
       )}`,
       14,
@@ -461,18 +469,39 @@ export default function HouseholdFinancePage() {
 
     autoTable(doc, {
       startY: 28,
-      head: [["No", "Tanggal", "Tipe", "Kategori", "Uraian", "Nominal (Rp)", "Bukti"]],
-      body: transactions.map((t, i) => [
-        i + 1,
-        new Date(t.transactionDate).toLocaleDateString("id-ID"),
-        t.type === "INCOME" ? "Masuk" : "Keluar",
-        t.category,
-        t.description,
-        formatRupiah(t.amount),
-        t.receiptUrl ? t.receiptName || "Ada Link/Foto" : "-",
-      ]),
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [0, 89, 41] },
+      head: [["No", "Tanggal", "Kategori", "Uraian", "Dana Masuk (Rp)", "Dana Keluar (Rp)", "Bukti"]],
+      body: transactions.map((t, i) => {
+        const isIncome = t.type === "INCOME";
+        return [
+          i + 1,
+          new Date(t.transactionDate).toLocaleDateString("id-ID"),
+          t.category,
+          t.description,
+          isIncome ? formatRupiah(t.amount) : "-",
+          !isIncome ? formatRupiah(t.amount) : "-",
+          t.receiptUrl ? t.receiptName || "Ada Link/Foto" : "-",
+        ];
+      }),
+      foot: [
+        [
+          { content: "TOTAL", colSpan: 4, styles: { halign: "right", fontStyle: "bold" } },
+          { content: formatRupiah(totalMasuk), styles: { halign: "right", fontStyle: "bold", textColor: [0, 89, 41] } },
+          { content: formatRupiah(totalKeluar), styles: { halign: "right", fontStyle: "bold", textColor: [185, 28, 28] } },
+          { content: `Selisih: ${formatRupiah(totalMasuk - totalKeluar)}`, styles: { halign: "left", fontStyle: "bold" } },
+        ],
+      ],
+      showFoot: "lastPage",
+      styles: { fontSize: 8, cellPadding: 2.5 },
+      headStyles: { fillColor: [0, 89, 41], textColor: [255, 255, 255] },
+      footStyles: { fillColor: [243, 244, 246], textColor: [17, 24, 39] },
+      columnStyles: {
+        0: { halign: "center", cellWidth: 10 },
+        1: { halign: "center", cellWidth: 24 },
+        2: { cellWidth: 42 },
+        4: { halign: "right", cellWidth: 36 },
+        5: { halign: "right", cellWidth: 36 },
+        6: { cellWidth: 35 },
+      },
     });
 
     doc.save(`Laporan-Kas-RT-YPI-THI-${new Date().toISOString().slice(0, 10)}.pdf`);
