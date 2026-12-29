@@ -150,6 +150,13 @@ export async function POST(req: Request) {
       );
     }
 
+    if (typeof password !== "string" || password.length < 8) {
+      return NextResponse.json(
+        { message: "Kata sandi pengguna minimal 8 karakter." },
+        { status: 400 }
+      );
+    }
+
     const cleanEmail = email.toLowerCase().trim();
     const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
     if (existing) {
@@ -180,13 +187,24 @@ export async function POST(req: Request) {
       include: { role: true, unit: true },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        action: "CREATE_USER",
+        entityType: "USER",
+        entityId: newUser.id,
+        details: `Superadmin menambahkan pengguna ${newUser.email} (${newUser.role.name})`,
+      },
+    });
+
     return NextResponse.json(
       { message: "Pengguna baru berhasil ditambahkan.", user: newUser },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
+    console.error("Error POST /api/users:", error);
     return NextResponse.json(
-      { message: "Gagal membuat pengguna.", error: error.message },
+      { message: "Gagal membuat pengguna." },
       { status: 500 }
     );
   }
@@ -221,12 +239,23 @@ export async function DELETE(req: Request) {
       );
     }
 
-    await prisma.user.delete({ where: { id: targetUserId } });
+    const deleted = await prisma.user.delete({ where: { id: targetUserId } });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: currentUser.id,
+        action: "DELETE_USER",
+        entityType: "USER",
+        entityId: deleted.id,
+        details: `Superadmin menghapus akun pengguna ${deleted.email}`,
+      },
+    });
 
     return NextResponse.json({ message: "Pengguna berhasil dihapus dari sistem." });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("Error DELETE /api/users:", error);
     return NextResponse.json(
-      { message: "Gagal menghapus pengguna.", error: error.message },
+      { message: "Gagal menghapus pengguna." },
       { status: 500 }
     );
   }
@@ -293,7 +322,13 @@ export async function PATCH(req: Request) {
     if (resolvedSubRole !== undefined) updateData.subRole = resolvedSubRole;
     if (typeof isActive === "boolean") updateData.isActive = isActive;
     if (typeof isEmailVerified === "boolean") updateData.isEmailVerified = isEmailVerified;
-    if (typeof password === "string" && password.trim().length >= 6) {
+    if (typeof password === "string" && password.trim().length > 0) {
+      if (password.trim().length < 8) {
+        return NextResponse.json(
+          { message: "Kata sandi baru minimal 8 karakter." },
+          { status: 400 }
+        );
+      }
       updateData.passwordHash = await bcrypt.hash(password.trim(), 10);
     }
 

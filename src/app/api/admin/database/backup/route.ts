@@ -115,8 +115,12 @@ export async function GET() {
       data: {
         roles,
         units,
-        users,
-        emailVerifications,
+        users: users.map((u) => ({
+          ...u,
+          resetToken: null,
+          resetTokenExpires: null,
+        })),
+        emailVerifications: [],
         documentTypes,
         approvalFlows,
         documents,

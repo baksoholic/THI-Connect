@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { decryptSecretValue, encryptSecretValue } from "@/lib/security";
 
 export const SETTING_KEYS = {
   // Google OAuth
@@ -43,7 +44,7 @@ export async function getSetting(key: string, defaultValue: string = ""): Promis
     });
 
     if (setting && setting.value.trim() !== "") {
-      return setting.value;
+      return setting.isSecret ? decryptSecretValue(setting.value) : setting.value;
     }
   } catch (error) {
     console.error(`Gagal membaca setting ${key} dari DB:`, error);
@@ -188,16 +189,17 @@ export async function saveSettings(
   settings: Array<{ key: string; value: string; group?: string; isSecret?: boolean }>
 ) {
   for (const s of settings) {
+    const storedValue = s.isSecret ? encryptSecretValue(s.value) : s.value;
     await prisma.systemSetting.upsert({
       where: { key: s.key },
       update: {
-        value: s.value,
+        value: storedValue,
         group: s.group || "GENERAL",
         isSecret: s.isSecret || false,
       },
       create: {
         key: s.key,
-        value: s.value,
+        value: storedValue,
         group: s.group || "GENERAL",
         isSecret: s.isSecret || false,
       },

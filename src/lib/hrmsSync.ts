@@ -2,6 +2,7 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getHrmsConfig } from "@/lib/settings";
+import { timingSafeEqualStr } from "@/lib/security";
 
 export interface HrmsUnitPayload {
   externalId?: string;
@@ -59,11 +60,13 @@ export async function verifyHrmsRequest(
   const authHeader = headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
   const signatureHeader = headers.get("x-hrms-signature")?.trim();
 
-  // 1. Cek API Key / Bearer Token langsung
+  // 1. Cek API Key / Bearer Token langsung dengan constant-time comparison
   if (
-    (apiKeyHeader && apiKeyHeader === validSecret) ||
-    (authHeader && authHeader === validSecret) ||
-    (config.apiKey && (apiKeyHeader === config.apiKey || authHeader === config.apiKey))
+    timingSafeEqualStr(apiKeyHeader, validSecret) ||
+    timingSafeEqualStr(authHeader, validSecret) ||
+    (config.apiKey &&
+      (timingSafeEqualStr(apiKeyHeader, config.apiKey) ||
+        timingSafeEqualStr(authHeader, config.apiKey)))
   ) {
     return { valid: true };
   }
@@ -76,11 +79,15 @@ export async function verifyHrmsRequest(
       .digest("hex");
 
     const cleanSig = signatureHeader.replace(/^sha256=/i, "");
-    if (
-      cleanSig.length === expectedSig.length &&
-      crypto.timingSafeEqual(Buffer.from(cleanSig), Buffer.from(expectedSig))
-    ) {
-      return { valid: true };
+    try {
+      if (
+        cleanSig.length === expectedSig.length &&
+        crypto.timingSafeEqual(Buffer.from(cleanSig), Buffer.from(expectedSig))
+      ) {
+        return { valid: true };
+      }
+    } catch {
+      return { valid: false, reason: "Signature HRMS tidak valid." };
     }
   }
 

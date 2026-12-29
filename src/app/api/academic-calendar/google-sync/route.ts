@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getSetting, saveSettings } from "@/lib/settings";
+import { validateSafeExternalHttpsUrl } from "@/lib/security";
 import { SessionUser } from "@/types";
 
 const GOOGLE_CALENDAR_ICS_URL_KEY = "GOOGLE_CALENDAR_ICS_URL";
@@ -229,7 +230,7 @@ export async function POST(req: Request) {
     // 2. Sync Custom Google Calendar (ICS / Public ID)
     if (rawUrl) {
       try {
-        const icsUrl = normalizeIcsUrl(rawUrl);
+        const icsUrl = validateSafeExternalHttpsUrl(normalizeIcsUrl(rawUrl));
         const res = await fetch(icsUrl, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const icsText = await res.text();

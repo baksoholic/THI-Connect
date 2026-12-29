@@ -86,21 +86,29 @@ export function extractGdriveFileId(url?: string | null): string | null {
 
 export function getReceiptPreviewUrl(url?: string | null): string | null {
   if (!url) return null;
-  const fileId = extractGdriveFileId(url);
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("/api/uploads/") && !/^https?:\/\//i.test(trimmed)) {
+    return null;
+  }
+  const fileId = extractGdriveFileId(trimmed);
   if (fileId) {
     return `https://drive.google.com/file/d/${fileId}/preview`;
   }
-  return url;
+  return trimmed;
 }
 
 export function getReceiptThumbnailUrl(url?: string | null): string | null {
   if (!url) return null;
-  const fileId = extractGdriveFileId(url);
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("/api/uploads/") && !/^https?:\/\//i.test(trimmed)) {
+    return null;
+  }
+  const fileId = extractGdriveFileId(trimmed);
   if (fileId) {
     return `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`;
   }
-  if (url.startsWith("/api/uploads/") || /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(url)) {
-    return url;
+  if (trimmed.startsWith("/api/uploads/") || /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(trimmed)) {
+    return trimmed;
   }
   return null;
 }

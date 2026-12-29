@@ -11,6 +11,12 @@ export async function GET(req: Request) {
   }
 
   const user = session.user as SessionUser;
+  if (user.role === "STAFF_TU") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Staff TU Unit tidak memiliki akses ke modul evaluasi KPI." },
+      { status: 403 }
+    );
+  }
   const { searchParams } = new URL(req.url);
   const periodId = searchParams.get("periodId") || "";
   const unitId = searchParams.get("unitId") || "";
@@ -22,7 +28,7 @@ export async function GET(req: Request) {
     if (unitId) where.unitId = unitId;
     if (quarter) where.quarter = quarter;
 
-    if ((user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG") && user.unitId) {
+    if ((user.role === "KEPALA_UNIT" || user.role === "KEPALA_BIDANG" || user.role === "PIC_KPI") && user.unitId) {
       where.unitId = user.unitId;
     }
 

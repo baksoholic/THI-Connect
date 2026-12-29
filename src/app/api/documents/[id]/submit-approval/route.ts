@@ -37,6 +37,18 @@ export async function POST(
       return NextResponse.json({ message: "Dokumen tidak ditemukan." }, { status: 404 });
     }
 
+    // IDOR Guard: selain Superadmin, hanya pemilik unit / pengunggah yang boleh mengajukan approval dokumen
+    if (
+      user.role !== "SUPERADMIN" &&
+      doc.uploaderId !== user.id &&
+      doc.unitId !== user.unitId
+    ) {
+      return NextResponse.json(
+        { message: "Akses ditolak: Anda tidak berwenang mengajukan persetujuan dokumen milik unit lain." },
+        { status: 403 }
+      );
+    }
+
     if (doc.scope === "INTERNAL_UNIT") {
       return NextResponse.json(
         { message: "Dokumen internal unit tidak perlu diajukan ke approval Yayasan." },

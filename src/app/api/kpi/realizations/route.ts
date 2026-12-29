@@ -14,9 +14,9 @@ export async function POST(req: Request) {
   }
   const user = session.user as SessionUser;
 
-  if (user.role === "YAYASAN") {
+  if (user.role === "YAYASAN" || user.role === "STAFF_TU" || user.role === "REVIEWER") {
     return NextResponse.json(
-      { message: "Pengguna Yayasan berstatus Read-Only dan tidak dapat menginput realisasi." },
+      { message: "Akses ditolak: Anda tidak memiliki izin menginput realisasi KPI." },
       { status: 403 }
     );
   }
@@ -74,6 +74,34 @@ export async function POST(req: Request) {
 
     if (!indicator) {
       return NextResponse.json({ message: "Indikator KPI tidak ditemukan." }, { status: 404 });
+    }
+
+    // RBAC Ownership Guard untuk input realisasi KPI
+    if (user.role === "KEPALA_UNIT" && indicator.unitId !== user.unitId) {
+      return NextResponse.json(
+        { message: "Akses ditolak: Indikator KPI ini bukan milik unit Anda." },
+        { status: 403 }
+      );
+    }
+    if (
+      user.role === "KEPALA_BIDANG" &&
+      indicator.bidangId !== user.unitId &&
+      indicator.unitId !== user.unitId
+    ) {
+      return NextResponse.json(
+        { message: "Akses ditolak: Indikator KPI ini bukan milik bidang Anda." },
+        { status: 403 }
+      );
+    }
+    if (
+      user.role === "PIC_KPI" &&
+      indicator.picId !== user.id &&
+      (!user.unitId || indicator.unitId !== user.unitId)
+    ) {
+      return NextResponse.json(
+        { message: "Akses ditolak: Anda bukan PIC indikator KPI ini." },
+        { status: 403 }
+      );
     }
 
     // Cek existing realization
@@ -211,6 +239,12 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
   }
   const user = session.user as SessionUser;
+  if (user.role === "STAFF_TU") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Staff TU Unit tidak memiliki akses ke modul KPI." },
+      { status: 403 }
+    );
+  }
 
   try {
     const { realizationId, action, reviewNote } = await req.json();
@@ -232,6 +266,26 @@ export async function PATCH(req: Request) {
     const updateData: any = {};
 
     if (action === "SUBMIT") {
+      if (user.role === "YAYASAN" || user.role === "REVIEWER") {
+        return NextResponse.json({ message: "Anda tidak berwenang mengajukan realisasi." }, { status: 403 });
+      }
+      if (user.role === "KEPALA_UNIT" && existing.indicator.unitId !== user.unitId) {
+        return NextResponse.json({ message: "Akses ditolak: Bukan realisasi unit Anda." }, { status: 403 });
+      }
+      if (
+        user.role === "KEPALA_BIDANG" &&
+        existing.indicator.bidangId !== user.unitId &&
+        existing.indicator.unitId !== user.unitId
+      ) {
+        return NextResponse.json({ message: "Akses ditolak: Bukan realisasi bidang Anda." }, { status: 403 });
+      }
+      if (
+        user.role === "PIC_KPI" &&
+        existing.indicator.picId !== user.id &&
+        (!user.unitId || existing.indicator.unitId !== user.unitId)
+      ) {
+        return NextResponse.json({ message: "Akses ditolak: Anda bukan PIC indikator ini." }, { status: 403 });
+      }
       nextStatus = "SUBMITTED";
       updateData.submittedById = user.id;
       updateData.submittedAt = new Date();

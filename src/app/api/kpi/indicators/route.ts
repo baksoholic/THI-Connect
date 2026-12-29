@@ -182,8 +182,14 @@ export async function POST(req: Request) {
       });
     }
 
-    // Mode 2: Bulk Import dari Excel
+    // Mode 2: Bulk Import dari Excel (Hanya Superadmin)
     if (body.action === "BULK_IMPORT" && Array.isArray(body.items)) {
+      if (user.role !== "SUPERADMIN") {
+        return NextResponse.json(
+          { message: "Hanya Superadmin yang dapat melakukan impor massal indikator KPI." },
+          { status: 403 }
+        );
+      }
       const { periodId, items } = body;
       const [perspectives, units] = await Promise.all([
         prisma.strategicPerspective.findMany(),
@@ -279,6 +285,22 @@ export async function POST(req: Request) {
       );
     }
 
+    const resolvedBidangId =
+      user.role === "SUPERADMIN"
+        ? bidangId || null
+        : user.role === "KEPALA_BIDANG"
+        ? user.unitId || null
+        : bidangId || null;
+
+    const resolvedUnitId =
+      user.role === "SUPERADMIN"
+        ? unitId || null
+        : user.role === "KEPALA_UNIT"
+        ? user.unitId || null
+        : user.role === "KEPALA_BIDANG"
+        ? unitId || user.unitId || null
+        : user.unitId || null;
+
     const created = await prisma.kpiIndicator.create({
       data: {
         code: code.trim().toUpperCase(),
@@ -287,8 +309,8 @@ export async function POST(req: Request) {
         periodId,
         perspectiveId,
         categoryId: categoryId || null,
-        bidangId: bidangId || (user.role === "KEPALA_BIDANG" ? user.unitId : null),
-        unitId: unitId || (user.role === "KEPALA_UNIT" ? user.unitId : null),
+        bidangId: resolvedBidangId,
+        unitId: resolvedUnitId,
         picId: picId || null,
         measurementUnit: measurementUnit || "%",
         annualTarget: Number(annualTarget) || 0,
@@ -349,6 +371,33 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ message: "ID indikator wajib diisi." }, { status: 400 });
     }
 
+    const existing = await prisma.kpiIndicator.findUnique({
+      where: { id: body.id },
+      select: { id: true, unitId: true, bidangId: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ message: "Indikator KPI tidak ditemukan." }, { status: 404 });
+    }
+
+    if (user.role === "KEPALA_UNIT" && existing.unitId !== user.unitId) {
+      return NextResponse.json(
+        { message: "Akses ditolak: Anda hanya dapat mengubah indikator KPI unit Anda." },
+        { status: 403 }
+      );
+    }
+
+    if (
+      user.role === "KEPALA_BIDANG" &&
+      existing.bidangId !== user.unitId &&
+      existing.unitId !== user.unitId
+    ) {
+      return NextResponse.json(
+        { message: "Akses ditolak: Anda hanya dapat mengubah indikator KPI bidang Anda." },
+        { status: 403 }
+      );
+    }
+
     const updated = await prisma.kpiIndicator.update({
       where: { id: body.id },
       data: {
@@ -356,8 +405,12 @@ export async function PATCH(req: Request) {
         ...(body.description !== undefined ? { description: body.description } : {}),
         ...(body.perspectiveId !== undefined ? { perspectiveId: body.perspectiveId } : {}),
         ...(body.categoryId !== undefined ? { categoryId: body.categoryId || null } : {}),
-        ...(body.bidangId !== undefined ? { bidangId: body.bidangId || null } : {}),
-        ...(body.unitId !== undefined ? { unitId: body.unitId || null } : {}),
+        ...(user.role === "SUPERADMIN" && body.bidangId !== undefined
+          ? { bidangId: body.bidangId || null }
+          : {}),
+        ...(user.role === "SUPERADMIN" && body.unitId !== undefined
+          ? { unitId: body.unitId || null }
+          : {}),
         ...(body.picId !== undefined ? { picId: body.picId || null } : {}),
         ...(body.measurementUnit !== undefined ? { measurementUnit: body.measurementUnit } : {}),
         ...(body.annualTarget !== undefined ? { annualTarget: Number(body.annualTarget) } : {}),

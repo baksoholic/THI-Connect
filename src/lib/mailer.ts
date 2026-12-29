@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { getSmtpConfig } from "@/lib/settings";
+import { escapeHtml } from "@/lib/security";
 
 async function getTransporter() {
   const smtp = await getSmtpConfig();
@@ -54,7 +55,7 @@ export async function sendVerificationEmail(
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #005929; margin-top: 0;">Aktivasi Akun Pengguna</h2>
-          <p>Assalamu'alaikum Wr. Wb. <strong>${name}</strong>,</p>
+          <p>Assalamu'alaikum Wr. Wb. <strong>${escapeHtml(name)}</strong>,</p>
           <p>Akun Anda di <strong>THI Connect — YPI Tunas Harapan Ilahi</strong> telah dibuat.</p>
           <p>Silakan klik tombol berikut untuk memverifikasi kepemilikan email dan mengaktifkan akun Anda:</p>
           <div style="text-align: center; margin: 28px 0;">
@@ -100,7 +101,7 @@ export async function sendPasswordResetEmail(
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
         <h2 style="color: #005929; margin-top: 0;">Permintaan Reset Kata Sandi</h2>
-        <p>Assalamu'alaikum Wr. Wb. <strong>${name}</strong>,</p>
+        <p>Assalamu'alaikum Wr. Wb. <strong>${escapeHtml(name)}</strong>,</p>
         <p>Kami menerima permintaan untuk mengatur ulang kata sandi akun <strong>THI Connect</strong> Anda.</p>
         <p>Klik tombol berikut untuk membuat kata sandi baru:</p>
         <div style="text-align: center; margin: 28px 0;">
@@ -143,11 +144,11 @@ export async function sendDocumentAssignedEmail(
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #005929; margin-top: 0;">Pemberitahuan Dokumen Baru</h2>
-          <p>Yth. <strong>${recipientName}</strong>,</p>
-          <p>Superadmin (<strong>${assignedByName}</strong>) telah menugaskan dan memberikan akses dokumen resmi kepada Anda:</p>
+          <p>Yth. <strong>${escapeHtml(recipientName)}</strong>,</p>
+          <p>Superadmin (<strong>${escapeHtml(assignedByName)}</strong>) telah menugaskan dan memberikan akses dokumen resmi kepada Anda:</p>
           <div style="background-color: #f8fafc; padding: 16px; border-left: 4px solid #005929; border-radius: 4px; margin: 20px 0;">
-            <p style="margin: 4px 0;"><strong>Nomor Surat/Dokumen:</strong> ${documentNumber}</p>
-            <p style="margin: 4px 0;"><strong>Judul:</strong> ${documentTitle}</p>
+            <p style="margin: 4px 0;"><strong>Nomor Surat/Dokumen:</strong> ${escapeHtml(documentNumber)}</p>
+            <p style="margin: 4px 0;"><strong>Judul:</strong> ${escapeHtml(documentTitle)}</p>
           </div>
           <p>Silakan buka portal aplikasi dan klik tombol <strong>"Tandai Telah Diterima"</strong> sebagai bukti konfirmasi penerimaan berkas.</p>
           <div style="text-align: center; margin: 24px 0;">
@@ -190,12 +191,12 @@ export async function sendApprovalRequestEmail(
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
           <h2 style="color: #005929; margin-top: 0;">Permintaan Persetujuan Dokumen Baru</h2>
-          <p>Assalamu'alaikum Wr. Wb. <strong>${recipientName}</strong>,</p>
-          <p><strong>${submittedByName}</strong> telah mengajukan dokumen berikut untuk persetujuan Anda (<strong>${stepName}</strong>):</p>
+          <p>Assalamu'alaikum Wr. Wb. <strong>${escapeHtml(recipientName)}</strong>,</p>
+          <p><strong>${escapeHtml(submittedByName)}</strong> telah mengajukan dokumen berikut untuk persetujuan Anda (<strong>${escapeHtml(stepName)}</strong>):</p>
           <div style="background-color: #f5f7f6; padding: 16px; border-left: 4px solid #D6AD50; border-radius: 6px; margin: 20px 0;">
-            <p style="margin: 4px 0;"><strong>Nomor Dokumen:</strong> ${documentNumber}</p>
-            <p style="margin: 4px 0;"><strong>Judul:</strong> ${documentTitle}</p>
-            <p style="margin: 4px 0;"><strong>Peran Penyetuju:</strong> ${stepName}</p>
+            <p style="margin: 4px 0;"><strong>Nomor Dokumen:</strong> ${escapeHtml(documentNumber)}</p>
+            <p style="margin: 4px 0;"><strong>Judul:</strong> ${escapeHtml(documentTitle)}</p>
+            <p style="margin: 4px 0;"><strong>Peran Penyetuju:</strong> ${escapeHtml(stepName)}</p>
           </div>
           <p>Silakan tinjau berkas dan berikan persetujuan atau catatan Anda melalui portal THI Connect:</p>
           <div style="text-align: center; margin: 24px 0;">

@@ -4,13 +4,29 @@ import GoogleProvider from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getOAuthConfig } from "@/lib/settings";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 import { SessionUser } from "@/types";
+
+const WEAK_NEXTAUTH_SECRETS = new Set([
+  "",
+  "thi-super-secret-key-change-in-production",
+  "your-super-secret-key-at-least-32-chars",
+]);
+
+if (
+  process.env.NODE_ENV === "production" &&
+  WEAK_NEXTAUTH_SECRETS.has((process.env.NEXTAUTH_SECRET || "").trim())
+) {
+  console.error(
+    "[SECURITY WARNING] NEXTAUTH_SECRET belum diset atau masih menggunakan nilai default yang lemah! Segera ganti di .env server."
+  );
+}
 
 function buildAuthOptions(googleClientId: string, googleClientSecret: string): NextAuthOptions {
   return {
     session: {
       strategy: "jwt",
-      maxAge: 30 * 24 * 60 * 60, // 30 hari
+      maxAge: 7 * 24 * 60 * 60, // 7 hari
     },
     pages: {
       signIn: "/login",
@@ -30,13 +46,24 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Email dan kata sandi wajib diisi.");
         }
 
+        const cleanEmail = credentials.email.toLowerCase().trim();
+        const clientIp = getClientIp(req?.headers as any);
+        const emailLimit = checkRateLimit(`login:email:${cleanEmail}`, 10, 15 * 60 * 1000);
+        const ipLimit = checkRateLimit(`login:ip:${clientIp}`, 30, 15 * 60 * 1000);
+        if (!emailLimit.allowed || !ipLimit.allowed) {
+          const retry = Math.max(emailLimit.retryAfterSeconds, ipLimit.retryAfterSeconds);
+          throw new Error(
+            `Terlalu banyak percobaan login gagal. Coba lagi dalam ${Math.ceil(retry / 60)} menit.`
+          );
+        }
+
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email.toLowerCase() },
+          where: { email: cleanEmail },
           include: { role: true, unit: true },
         });
 
@@ -129,26 +156,36 @@ function buildAuthOptions(googleClientId: string, googleClientSecret: string): N
         token.unitCode = (user as any).unitCode;
         token.unitName = (user as any).unitName;
         token.avatarUrl = (user as any).avatarUrl;
+        token.revoked = false;
       } else if (token.email) {
-        // Refresh detail user dari database pada refresh sesi
+        // Refresh detail user dari database pada refresh sesi & cabut jika dinonaktifkan/dihapus
         const dbUser = await prisma.user.findUnique({
-          where: { email: token.email },
+          where: { email: String(token.email).toLowerCase() },
           include: { role: true, unit: true },
         });
-        if (dbUser) {
-          token.id = dbUser.id;
-          token.role = dbUser.role.name;
-          token.subRole = dbUser.subRole;
-          token.mustChangePassword = dbUser.mustChangePassword;
-          token.unitId = dbUser.unitId;
-          token.unitCode = dbUser.unit?.code;
-          token.unitName = dbUser.unit?.name;
-          token.avatarUrl = dbUser.avatarUrl;
+        if (!dbUser || !dbUser.isActive) {
+          token.revoked = true;
+          token.id = undefined;
+          token.role = undefined;
+          token.unitId = undefined;
+          return token;
         }
+        token.revoked = false;
+        token.id = dbUser.id;
+        token.role = dbUser.role.name;
+        token.subRole = dbUser.subRole;
+        token.mustChangePassword = dbUser.mustChangePassword;
+        token.unitId = dbUser.unitId;
+        token.unitCode = dbUser.unit?.code;
+        token.unitName = dbUser.unit?.name;
+        token.avatarUrl = dbUser.avatarUrl;
       }
       return token;
     },
     async session({ session, token }) {
+      if (token?.revoked || !token?.id) {
+        return { expires: session.expires } as any;
+      }
       if (token && session.user) {
         const customUser = session.user as SessionUser;
         customUser.id = token.id as string;

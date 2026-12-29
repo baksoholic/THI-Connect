@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { INITIAL_LAND_ASSETS } from "@/lib/landAssetSeed";
 import { normalizeBhumiUrl } from "@/lib/landAssetMap";
+import { sanitizeExternalUrl } from "@/lib/security";
 import { SessionUser } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -176,7 +177,7 @@ export async function POST(req: Request) {
         ownershipStatus: ownershipStatus ? String(ownershipStatus).trim() : null,
         ownershipNumber: ownershipNumber ? String(ownershipNumber).trim() : null,
         scanDocumentName: scanDocumentName ? String(scanDocumentName).trim() : null,
-        scanDocumentUrl: scanDocumentUrl ? String(scanDocumentUrl).trim() : null,
+        scanDocumentUrl: scanDocumentUrl ? sanitizeExternalUrl(String(scanDocumentUrl)) : null,
         action: action ? String(action).trim() : null,
         priority: priority ? String(priority).trim() : null,
         progressStatus: progressStatus ? String(progressStatus).trim() : "Belum Dimulai",

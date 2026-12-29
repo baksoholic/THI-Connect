@@ -84,11 +84,12 @@ export function parseGmapsInput(rawInput?: string | null): ParsedGmapsResult {
 
 /**
  * Validasi & normalisasi link share Bhumi ATR/BPN (https://bhumi.atrbpn.go.id/peta...).
+ * Menolak skema berbahaya seperti javascript: atau data:.
  */
 export function normalizeBhumiUrl(rawInput?: string | null): string | null {
   const raw = (rawInput || "").trim();
   if (!raw) return null;
   if (/^https?:\/\//i.test(raw)) return raw;
   if (raw.startsWith("bhumi.atrbpn.go.id")) return `https://${raw}`;
-  return raw;
+  return null;
 }

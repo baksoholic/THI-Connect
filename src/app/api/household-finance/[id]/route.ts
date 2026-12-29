@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { deleteDocumentFromStorage, uploadDocumentToStorage } from "@/lib/gdrive";
 import { canAccessHouseholdFinance, normalizeHouseholdCategory } from "@/lib/householdFinanceCatalog";
+import { sanitizeExternalUrl } from "@/lib/security";
 import { SessionUser } from "@/types";
 
 export async function PATCH(
@@ -60,7 +61,7 @@ export async function PATCH(
       }
       if (typeof notes === "string") updateData.notes = notes.trim() || null;
       if (typeof receiptUrlInput === "string") {
-        updateData.receiptUrl = receiptUrlInput.trim() || null;
+        updateData.receiptUrl = sanitizeExternalUrl(receiptUrlInput);
       }
       if (typeof receiptNameInput === "string") {
         updateData.receiptName = receiptNameInput.trim() || null;
@@ -113,7 +114,7 @@ export async function PATCH(
       }
       if (body.receiptUrl !== undefined) {
         updateData.receiptUrl =
-          typeof body.receiptUrl === "string" ? body.receiptUrl.trim() || null : null;
+          typeof body.receiptUrl === "string" ? sanitizeExternalUrl(body.receiptUrl) : null;
       }
     }
 

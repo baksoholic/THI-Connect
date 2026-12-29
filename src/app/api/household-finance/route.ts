@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { uploadDocumentToStorage } from "@/lib/gdrive";
 import { ALL_INITIAL_HOUSEHOLD_TRANSACTIONS } from "@/lib/householdFinanceSeed";
+import { sanitizeExternalUrl } from "@/lib/security";
 import {
   HOUSEHOLD_EXPENSE_CATEGORIES,
   canAccessHouseholdFinance,
@@ -271,7 +272,7 @@ export async function POST(req: Request) {
       description = ((formData.get("description") as string) || "").trim();
       amountNum = Number(formData.get("amount") || 0);
       notes = ((formData.get("notes") as string) || "").trim();
-      receiptUrl = ((formData.get("receiptUrl") as string) || "").trim();
+      receiptUrl = sanitizeExternalUrl((formData.get("receiptUrl") as string) || "") || "";
       receiptName = ((formData.get("receiptName") as string) || "").trim();
       const captureSource = ((formData.get("captureSource") as string) || "").trim();
       if (captureSource === "MOBILE_CAMERA") source = "MOBILE_CAMERA";
@@ -304,7 +305,7 @@ export async function POST(req: Request) {
       amountNum = Number(body.amount || 0);
       notes = String(body.notes || "").trim();
       receiptName = String(body.receiptName || "").trim();
-      receiptUrl = String(body.receiptUrl || "").trim();
+      receiptUrl = sanitizeExternalUrl(String(body.receiptUrl || "")) || "";
     }
 
     if (!transactionDateStr || !description || !Number.isFinite(amountNum) || amountNum <= 0) {

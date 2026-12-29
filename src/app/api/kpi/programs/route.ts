@@ -11,6 +11,12 @@ export async function GET(req: Request) {
   }
 
   const user = session.user as SessionUser;
+  if (user.role === "STAFF_TU") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Staff TU Unit tidak memiliki akses ke modul Program Kerja KPI." },
+      { status: 403 }
+    );
+  }
   const { searchParams } = new URL(req.url);
   const periodId = searchParams.get("periodId") || "";
   const unitId = searchParams.get("unitId") || "";
@@ -56,8 +62,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
   }
   const user = session.user as SessionUser;
-  if (user.role === "YAYASAN") {
-    return NextResponse.json({ message: "Pengguna Yayasan berstatus Read-Only." }, { status: 403 });
+  if (user.role === "YAYASAN" || user.role === "STAFF_TU" || user.role === "REVIEWER") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Anda tidak memiliki izin menambah program kerja." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -78,7 +87,7 @@ export async function POST(req: Request) {
       indicatorIds,
     } = body;
 
-    const targetUnitId = unitId || user.unitId;
+    const targetUnitId = user.role === "SUPERADMIN" ? unitId || user.unitId : user.unitId;
     if (!name || !objective || !targetUnitId || !periodId) {
       return NextResponse.json(
         { message: "Nama program, tujuan, unit/bidang, dan periode wajib diisi." },
@@ -125,14 +134,36 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
   }
   const user = session.user as SessionUser;
-  if (user.role === "YAYASAN") {
-    return NextResponse.json({ message: "Pengguna Yayasan berstatus Read-Only." }, { status: 403 });
+  if (user.role === "YAYASAN" || user.role === "STAFF_TU" || user.role === "REVIEWER") {
+    return NextResponse.json(
+      { message: "Akses ditolak: Anda tidak berwenang mengubah program kerja." },
+      { status: 403 }
+    );
   }
 
   try {
     const body = await req.json();
     if (!body.id) {
       return NextResponse.json({ message: "ID program kerja wajib diisi." }, { status: 400 });
+    }
+
+    const existing = await prisma.workProgram.findUnique({
+      where: { id: body.id },
+      select: { id: true, unitId: true, picId: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ message: "Program kerja tidak ditemukan." }, { status: 404 });
+    }
+
+    if (
+      user.role !== "SUPERADMIN" &&
+      existing.unitId !== user.unitId &&
+      existing.picId !== user.id
+    ) {
+      return NextResponse.json(
+        { message: "Akses ditolak: Program kerja ini bukan milik unit Anda." },
+        { status: 403 }
+      );
     }
 
     const updated = await prisma.workProgram.update({
@@ -177,7 +208,7 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ message: "Otorisasi diperlukan." }, { status: 401 });
   }
   const user = session.user as SessionUser;
-  if (user.role === "YAYASAN") {
+  if (user.role === "YAYASAN" || user.role === "STAFF_TU" || user.role === "REVIEWER") {
     return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
   }
 
@@ -187,6 +218,26 @@ export async function DELETE(req: Request) {
     if (!id) {
       return NextResponse.json({ message: "ID program wajib disertakan." }, { status: 400 });
     }
+
+    const existing = await prisma.workProgram.findUnique({
+      where: { id },
+      select: { id: true, unitId: true, picId: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ message: "Program kerja tidak ditemukan." }, { status: 404 });
+    }
+
+    if (
+      user.role !== "SUPERADMIN" &&
+      existing.unitId !== user.unitId &&
+      existing.picId !== user.id
+    ) {
+      return NextResponse.json(
+        { message: "Akses ditolak: Program kerja ini bukan milik unit Anda." },
+        { status: 403 }
+      );
+    }
+
     await prisma.workProgram.delete({ where: { id } });
     return NextResponse.json({ message: "Program kerja berhasil dihapus." });
   } catch (error: any) {

@@ -167,6 +167,12 @@ export async function PATCH(
       updateData.unitId = unitId.trim();
     }
     if (scope === "YAYASAN" || scope === "INTERNAL_UNIT") {
+      if (user.role === "STAFF_TU" && scope !== "INTERNAL_UNIT") {
+        return NextResponse.json(
+          { message: "Akses ditolak: Staff TU Unit hanya dapat mengelola dokumen internal unit." },
+          { status: 403 }
+        );
+      }
       updateData.scope = scope;
     }
     if (typeof isPublic === "boolean") {

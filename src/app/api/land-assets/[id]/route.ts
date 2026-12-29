@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { normalizeBhumiUrl } from "@/lib/landAssetMap";
+import { sanitizeExternalUrl } from "@/lib/security";
 import { SessionUser } from "@/types";
 
 const ALLOWED_LAND_ASSET_ROLES = ["SUPERADMIN", "YAYASAN"];
@@ -79,7 +80,7 @@ export async function PATCH(
           ? { scanDocumentName: scanDocumentName ? String(scanDocumentName).trim() : null }
           : {}),
         ...(scanDocumentUrl !== undefined
-          ? { scanDocumentUrl: scanDocumentUrl ? String(scanDocumentUrl).trim() : null }
+          ? { scanDocumentUrl: scanDocumentUrl ? sanitizeExternalUrl(String(scanDocumentUrl)) : null }
           : {}),
         ...(action !== undefined ? { action: action ? String(action).trim() : null } : {}),
         ...(priority !== undefined ? { priority: priority ? String(priority).trim() : null } : {}),
