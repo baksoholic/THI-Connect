@@ -98,7 +98,7 @@ export async function GET(req: Request) {
   try {
     const andClauses: any[] = [];
 
-    // 1. RBAC Filter Unit
+    // 1. RBAC Filter Unit & Penugasan Dokumen
     if (isYayasan) {
       if (unitIdParam) {
         andClauses.push({ unitId: unitIdParam });
@@ -109,11 +109,48 @@ export async function GET(req: Request) {
         });
       }
     } else {
-      // User Unit selalu terkunci hanya ke arsip miliknya sendiri (cegah manipulasi URL/query)
-      if (!user.unitId) {
-        return NextResponse.json({ data: [] });
+      // User Direktorat/Bidang & Unit dapat melihat:
+      // 1) Dokumen milik unit/bidangnya sendiri (STAFF_TU terbatas ke INTERNAL_UNIT)
+      // 2) Dokumen yang diunggah sendiri
+      // 3) Dokumen yang ditugaskan kepadanya oleh Superadmin (DocumentAccess)
+      // 4) Dokumen yang membutuhkan persetujuannya (DocumentApprovalStep)
+      // 5) Dokumen Publik
+      const visibilityOrClauses: any[] = [
+        { isPublic: true },
+        { uploaderId: user.id },
+        { accesses: { some: { userId: user.id } } },
+        {
+          approvalSteps: {
+            some: {
+              OR: [
+                { approverUserId: user.id },
+                {
+                  approverUserId: null,
+                  approverRole: user.role,
+                  ...(user.subRole
+                    ? { OR: [{ approverSubRole: null }, { approverSubRole: user.subRole }] }
+                    : { approverSubRole: null }),
+                },
+              ],
+            },
+          },
+        },
+      ];
+
+      if (user.unitId) {
+        if (user.role === "STAFF_TU") {
+          visibilityOrClauses.push({
+            AND: [{ unitId: user.unitId }, { scope: "INTERNAL_UNIT" }],
+          });
+        } else if (user.role === "KEPALA_BIDANG") {
+          visibilityOrClauses.push({ unitId: user.unitId });
+          visibilityOrClauses.push({ unit: { parentId: user.unitId } });
+        } else {
+          visibilityOrClauses.push({ unitId: user.unitId });
+        }
       }
-      andClauses.push({ unitId: user.unitId });
+
+      andClauses.push({ OR: visibilityOrClauses });
     }
 
     // 2. Pencarian teks (Nomor Dokumen, Perihal/Judul, Deskripsi, Periode, Nama File, Nama Unit)

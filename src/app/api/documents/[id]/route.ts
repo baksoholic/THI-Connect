@@ -22,18 +22,43 @@ export async function GET(
   const user = session.user as SessionUser;
   const isYayasan = isYayasanAdminRole(user.role);
 
-  if (!isYayasan && !user.unitId) {
-    return NextResponse.json(
-      { message: "Akun Anda belum terhubung dengan unit kerja." },
-      { status: 403 }
-    );
-  }
-
   try {
+    const whereClause = isYayasan
+      ? { id: params.id }
+      : {
+          id: params.id,
+          OR: [
+            { isPublic: true },
+            { uploaderId: user.id },
+            { accesses: { some: { userId: user.id } } },
+            {
+              approvalSteps: {
+                some: {
+                  OR: [
+                    { approverUserId: user.id },
+                    {
+                      approverUserId: null,
+                      approverRole: user.role,
+                      ...(user.subRole
+                        ? { OR: [{ approverSubRole: null }, { approverSubRole: user.subRole }] }
+                        : { approverSubRole: null }),
+                    },
+                  ],
+                },
+              },
+            },
+            ...(user.unitId
+              ? user.role === "STAFF_TU"
+                ? [{ AND: [{ unitId: user.unitId }, { scope: "INTERNAL_UNIT" }] }]
+                : user.role === "KEPALA_BIDANG"
+                ? [{ unitId: user.unitId }, { unit: { parentId: user.unitId } }]
+                : [{ unitId: user.unitId }]
+              : []),
+          ],
+        };
+
     const doc = await prisma.document.findFirst({
-      where: isYayasan
-        ? { id: params.id }
-        : { id: params.id, unitId: user.unitId as string },
+      where: whereClause,
       include: {
         uploader: { select: { id: true, name: true, email: true } },
         approver: { select: { id: true, name: true } },

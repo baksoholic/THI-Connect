@@ -85,7 +85,7 @@ export default function GlobalArchivePage() {
           <p className="text-emerald-800 mt-0.5">
             {isYayasan
               ? "Pengurus & Admin Yayasan dapat mencari, memfilter, mengunduh, mengedit, dan mengunggah arsip untuk seluruh unit maupun bidang."
-              : `Anda login sebagai ${user.unitName}. Akses pencarian, filter, dan unggah arsip dibatasi khusus untuk dokumen milik unit Anda.`}
+              : `Anda login sebagai ${user.unitName}. Anda dapat mengakses arsip milik unit Anda, dokumen yang ditugaskan kepada Anda, serta dokumen publik Yayasan.`}
           </p>
         </div>
       </div>

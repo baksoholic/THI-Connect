@@ -208,8 +208,34 @@ export default function DocumentTable({
   // Filter & Sort Dokumen Real-time (Debounced Search + Kombinasi Filter Hierarkis)
   const filtered = documents
     .filter((doc) => {
-      // Pastikan User Unit tetap terisolasi ke unit miliknya di UI juga
-      if (!hasAllUnitAccess && doc.unitId !== user.unitId) {
+      // User Direktorat/Unit dapat melihat dokumen unitnya sendiri, unggahannya,
+      // dokumen yang ditugaskan kepadanya, dokumen persetujuannya, atau dokumen publik
+      const isAssignedToUser = Boolean(
+        doc.accesses?.some((a) => a.userId === user.id)
+      );
+      const isApproverForUser = Boolean(
+        doc.approvalSteps?.some((s) =>
+          s.approverUserId
+            ? s.approverUserId === user.id
+            : s.approverRole === user.role &&
+              (!s.approverSubRole || s.approverSubRole === user.subRole)
+        )
+      );
+      const isOwnUnitDoc =
+        Boolean(user.unitId) &&
+        ((doc.unitId === user.unitId &&
+          (user.role !== "STAFF_TU" || doc.scope === "INTERNAL_UNIT")) ||
+          (user.role === "KEPALA_BIDANG" && doc.unit?.parentId === user.unitId));
+
+      const canViewDoc =
+        hasAllUnitAccess ||
+        isOwnUnitDoc ||
+        doc.uploaderId === user.id ||
+        isAssignedToUser ||
+        isApproverForUser ||
+        Boolean(doc.isPublic);
+
+      if (!canViewDoc) {
         return false;
       }
 
@@ -819,6 +845,12 @@ export default function DocumentTable({
                                   PUBLIK
                                 </span>
                               )}
+                              {isAssignedToMe && doc.unitId !== user.unitId && (
+                                <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
+                                  <UserPlus className="w-2.5 h-2.5" />
+                                  DITUGASKAN
+                                </span>
+                              )}
                             </div>
 
                             <a
@@ -964,7 +996,7 @@ export default function DocumentTable({
 
                           {/* Penerimaan Unit */}
                           <div>
-                            {isKepala && isAssignedToMe ? (
+                            {isAssignedToMe ? (
                               isReceivedByMe ? (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                                   <CheckCheck className="w-3 h-3" />
@@ -1095,9 +1127,9 @@ export default function DocumentTable({
                           {doc.scope !== "INTERNAL_UNIT" &&
                             doc.status === "SUBMITTED" &&
                             (!doc.approvalSteps || doc.approvalSteps.length === 0) &&
-                            (user.role === "KEPALA_BIDANG" ||
-                              user.role === "KEPALA_UNIT" ||
-                              isSuperadmin) && (
+                            (isSuperadmin ||
+                              ((user.role === "KEPALA_BIDANG" || user.role === "KEPALA_UNIT") &&
+                                (doc.unitId === user.unitId || doc.uploaderId === user.id))) && (
                               <button
                                 onClick={() => handleSubmitApproval(doc.id)}
                                 disabled={actionLoadingId === doc.id}
