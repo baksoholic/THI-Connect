@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { toast } from "sonner";
 import {
   X,
   UploadCloud,
@@ -344,23 +346,50 @@ export default function UploadDocumentModal({
       setDescription("");
       setManualNumber("");
       setSetAsLastSeq(false);
+      const uploadedTitle = data?.data?.title || title.trim();
+      const uploadedNumber = data?.data?.documentNumber;
+      const uploadMessage = data?.message || "Dokumen berhasil diunggah.";
+      const detailText = [uploadedNumber, uploadedTitle].filter(Boolean).join(" — ");
+
+      if (data?.isCloudStorage === false) {
+        toast.warning(uploadMessage, { description: detailText || undefined });
+      } else {
+        toast.success(uploadMessage, { description: detailText || undefined });
+      }
+
       onSuccess({
-        message: data?.message || "Dokumen berhasil diunggah.",
+        message: uploadMessage,
         isCloudStorage: data?.isCloudStorage,
-        documentNumber: data?.data?.documentNumber,
-        title: data?.data?.title || title.trim(),
+        documentNumber: uploadedNumber,
+        title: uploadedTitle,
       });
       onClose();
     } catch (err: any) {
-      setErrorMsg(err.message || "Terjadi kesalahan saat mengunggah.");
+      const msg = err.message || "Terjadi kesalahan saat mengunggah.";
+      setErrorMsg(msg);
+      toast.error("Gagal mengunggah dokumen", { description: msg });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2.5 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-emerald-900/10">
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2.5 sm:p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-emerald-900/10"
+          >
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-[#005929] to-[#00834A] text-white shrink-0">
           <div>
@@ -948,7 +977,9 @@ export default function UploadDocumentModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

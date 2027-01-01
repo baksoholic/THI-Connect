@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
+import { toast } from "sonner";
 import {
   Activity,
   Search,
@@ -151,14 +152,15 @@ export default function KpiMonitoringPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        alert(json.message || "Gagal menyimpan realisasi.");
+        toast.error(json.message || "Gagal menyimpan realisasi.");
       } else {
+        toast.success(json.message || "Realisasi KPI berhasil disimpan.");
         setEditingInd(null);
         fetchIndicators();
       }
     } catch (err) {
       console.error(err);
-      alert("Terjadi kesalahan saat menyimpan.");
+      toast.error("Terjadi kesalahan saat menyimpan.");
     } finally {
       setIsSaving(false);
     }
@@ -179,10 +181,15 @@ export default function KpiMonitoringPage() {
         body: JSON.stringify({ realizationId, action, reviewNote }),
       });
       const json = await res.json();
-      if (!res.ok) alert(json.message || "Gagal memproses aksi.");
-      else fetchIndicators();
+      if (!res.ok) {
+        toast.error(json.message || "Gagal memproses aksi.");
+      } else {
+        toast.success(json.message || "Aksi workflow berhasil diproses.");
+        fetchIndicators();
+      }
     } catch (e) {
       console.error(e);
+      toast.error("Terjadi kesalahan saat memproses aksi.");
     }
   };
 

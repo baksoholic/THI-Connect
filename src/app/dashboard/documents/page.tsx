@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { FileText, UploadCloud, CheckCircle2, AlertTriangle, X } from "lucide-react";
+import { motion } from "motion/react";
 import DocumentTable from "@/components/DocumentTable";
 import UploadDocumentModal from "@/components/UploadDocumentModal";
 import { DocumentItem, SessionUser } from "@/types";
@@ -142,48 +143,52 @@ function DocumentsContent() {
 
       {/* Tab Navigasi Khusus User Unit */}
       {!hasAllUnitAccess && (
-        <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
-          <button
-            onClick={() => setActiveTab("all")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "all"
-                ? "bg-emerald-100 text-emerald-900"
-                : "text-gray-500 hover:bg-gray-100"
-            }`}
-          >
-            Semua Dokumen Saya ({documents.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("mine")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "mine"
-                ? "bg-emerald-100 text-emerald-900"
-                : "text-gray-500 hover:bg-gray-100"
-            }`}
-          >
-            Unggahan Saya ({documents.filter((d) => d.uploaderId === user.id).length})
-          </button>
-          <button
-            onClick={() => setActiveTab("assigned")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "assigned"
-                ? "bg-emerald-100 text-emerald-900"
-                : "text-gray-500 hover:bg-gray-100"
-            }`}
-          >
-            Ditugaskan ke Saya (
-            {documents.filter((d) => d.accesses?.some((a) => a.userId === user.id)).length})
-          </button>
-          <button
-            onClick={() => setActiveTab("public")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "public"
-                ? "bg-teal-100 text-teal-900"
-                : "text-gray-500 hover:bg-gray-100"
-            }`}
-          >
-            Dokumen Publik ({documents.filter((d) => d.isPublic).length})
-          </button>
+        <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-2">
+          {[
+            { id: "all" as const, label: `Semua Dokumen Saya (${documents.length})`, isTeal: false },
+            {
+              id: "mine" as const,
+              label: `Unggahan Saya (${documents.filter((d) => d.uploaderId === user.id).length})`,
+              isTeal: false,
+            },
+            {
+              id: "assigned" as const,
+              label: `Ditugaskan ke Saya (${documents.filter((d) => d.accesses?.some((a) => a.userId === user.id)).length})`,
+              isTeal: false,
+            },
+            {
+              id: "public" as const,
+              label: `Dokumen Publik (${documents.filter((d) => d.isPublic).length})`,
+              isTeal: true,
+            },
+          ].map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                  active
+                    ? tab.isTeal
+                      ? "text-teal-900"
+                      : "text-emerald-900"
+                    : "text-gray-500 hover:bg-gray-100"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="documentsActiveTab"
+                    transition={{ type: "spring", stiffness: 450, damping: 35 }}
+                    className={`absolute inset-0 rounded-xl -z-10 ${
+                      tab.isTeal ? "bg-teal-100" : "bg-emerald-100"
+                    }`}
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       )}
 
