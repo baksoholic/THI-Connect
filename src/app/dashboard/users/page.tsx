@@ -430,6 +430,7 @@ export default function UserManagementPage() {
                 <input
                   type="password"
                   required
+                  autoComplete="new-password"
                   placeholder="Minimal 6 karakter"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -890,6 +891,7 @@ export default function UserManagementPage() {
                 </label>
                 <input
                   type="password"
+                  autoComplete="new-password"
                   placeholder="Kosongkan jika tidak ingin mengubah sandi"
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}

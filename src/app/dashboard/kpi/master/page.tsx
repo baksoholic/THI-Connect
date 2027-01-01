@@ -280,7 +280,7 @@ export default function KpiMasterDataPage() {
     return filled[filled.length - 1].achievementPct ?? 0;
   };
 
-  const sortedIndicators = [...indicators].sort((a, b) => {
+  const sortedIndicators = indicators.toSorted((a, b) => {
     if (sortBy === "code_asc") return String(a.code).localeCompare(String(b.code));
     const pctA = getLatestAchievement(a);
     const pctB = getLatestAchievement(b);

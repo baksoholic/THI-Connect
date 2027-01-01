@@ -101,6 +101,7 @@ function ResetPasswordForm() {
               type="password"
               required
               minLength={6}
+              autoComplete="new-password"
               placeholder="Minimal 6 karakter"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -119,6 +120,7 @@ function ResetPasswordForm() {
               type="password"
               required
               minLength={6}
+              autoComplete="new-password"
               placeholder="Ulangi kata sandi baru"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

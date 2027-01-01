@@ -93,6 +93,7 @@ export default function ForceChangePasswordPage() {
                 type="password"
                 required
                 minLength={8}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Masukkan kata sandi baru"
@@ -111,6 +112,7 @@ export default function ForceChangePasswordPage() {
                 type="password"
                 required
                 minLength={8}
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Ulangi kata sandi baru"

@@ -104,7 +104,7 @@ export default function KpiMonitoringPage() {
   const bidangOptions = units.filter((u) => u.category === "BIDANG" || u.category === "SATGAS");
   const unitOptions = units.filter((u) => u.category === "UNIT");
 
-  const sortedIndicators = [...indicators].sort((a, b) => {
+  const sortedIndicators = indicators.toSorted((a, b) => {
     if (sortBy === "code_asc") return String(a.code).localeCompare(String(b.code));
     const ra = a.realizations?.find((item: any) => item.quarter === quarter);
     const rb = b.realizations?.find((item: any) => item.quarter === quarter);
